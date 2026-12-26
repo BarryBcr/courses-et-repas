@@ -6,6 +6,7 @@
 import { recette, recettes } from './calcul.js';
 import { ecart } from './dates.js';
 import { table } from './regimes.js';
+import { convient } from './restes.js';
 
 export const VALEUR = { 1: -1, 2: -.4, 3: .5, 4: 1 }, REPOS = 10;
 /** Poids de chaque ingrédient : plus il est rare dans nos recettes, plus il dit quelque chose du plat. */
@@ -30,9 +31,9 @@ export function noteur(E, gens) {
   return r => A.reduce((t, a) => t + a.v * (a.r === r.id ? 1.2 : ressemblance(r, a.x, w)), 0);
 }
 /** Les meilleures idées : jamais un plat interdit ou à vérifier pour un convive, jamais un plat récent, et des idées différentes entre elles. */
-export function idees(E, { gens, jour, moment, n = 3, sauf = [], bonus = () => 0, repos = REPOS }) {
+export function idees(E, { gens, jour, moment, n = 3, sauf = [], bonus = () => 0, repos = REPOS, max = Infinity, peut = () => true }) {
   const w = poids(recettes(E)), note = noteur(E, gens), v = vus(E, jour), choisies = [];
-  let L = recettes(E).filter(r => (!moment || r.s.includes(moment)) && !sauf.includes(r.id) && !(v[r.id] < repos) && table(E, gens, r, jour).v === 'ok').map(r => ({ r, n: note(r) + bonus(r) })).filter(x => x.n > -.8);
+  let L = recettes(E).filter(r => (!moment || convient(r, moment)) && r.t <= max && peut(r) && !sauf.includes(r.id) && !(v[r.id] < repos) && table(E, gens, r, jour).v === 'ok').map(r => ({ r, n: note(r) + bonus(r) })).filter(x => x.n > -.8);
   while (choisies.length < n && L.length) { const proche = x => Math.max(0, ...choisies.map(c => ressemblance(c, x.r, w))); L.sort((a, b) => (b.n - proche(b)) - (a.n - proche(a)) || (a.r.id < b.r.id ? -1 : 1)); choisies.push(L.shift().r); }
   return choisies;
 }

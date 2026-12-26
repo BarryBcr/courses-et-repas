@@ -50,7 +50,7 @@ const API = {
   'GET /api/code-barres': (q, u) => catalogues.codeBarres(u.searchParams.get('ean') || ''),
   'GET /api/idees': (q, u) => monde.idees(u.searchParams.get('q')),
   'POST /api/idees/photo': async q => ({ img: await catalogues.photoIdee(String((await json(q)).photo)) }),
-  'GET /api/monde': (q, u) => monde.chercher({ q: u.searchParams.get('q'), region: u.searchParams.get('region'), page: u.searchParams.get('page'), maison: u.searchParams.get('maison') }),
+  'GET /api/monde': (q, u) => monde.chercher({ q: u.searchParams.get('q'), avec: u.searchParams.get('avec'), region: u.searchParams.get('region'), pays: u.searchParams.get('pays'), page: u.searchParams.get('page'), maison: u.searchParams.get('maison') }),
   'POST /api/monde': async q => monde.prendre((await json(q, 2000)).id),
   'POST /api/monde/traduire': async q => { const b = await json(q, 2000); return monde.traduire(b.id, String(b.langue)); },
   'POST /api/recommander': async q => monde.proposer(await json(q, 6e4)),

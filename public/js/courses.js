@@ -12,29 +12,12 @@ import { changer } from './moment.js';
 import { E, P, auj, garderPref, maison, nouvelId, seance } from './noyau.js';
 import { $, DEC, ERRZ, G, bouton, cap, champ, courant, dt, dp, esc, eur, fenetre, gn, ic, mal, nm, plat, t } from './outils.js';
 
-const ENVIES = [['Chips', 'Crisps', 'Chips'], ['Chocolat', 'Chocolate', 'Schokolade'], ['Biscuits', 'Biscuits', 'Kekse'], ['Glace', 'Ice cream', 'Eis'], ['Soda', 'Soda', 'Limo'], ['Bonbons', 'Sweets', 'Süßigkeiten'], ['Noix', 'Nuts', 'Nüsse']];
-/** Envies proposées : nos articles libres d'avant d'abord, puis quelques classiques. Jamais ce qui est déjà dans la liste. */
-function envies() {
-  const { buy } = calc(), vus = new Set(Object.keys(buy).map(i => plat(gn(i)))), L = [];
-  for (const n of [...Object.values(E().ings).filter(g => g.rayon === 'other').map(g => nm(g.n)).reverse(), ...ENVIES.map(nm)]) { const k = plat(n); if (!vus.has(k)) { vus.add(k); L.push(n); } } return L.slice(0, 8);
-}
 V.courses = articles => {
   const c = courant(), p = panier(), b = C.budget(E(), auj()), reste = b.bud ? b.bud - b.depense - p.pris.v : null;
   return `<div class="tete"><span><b>${cap(dt(auj(), { weekday: 'long', day: 'numeric', month: 'long' }))}</b><small>${c ? esc(c.n) : t('noStores')}</small></span><button class="link" data-a="quittercourses">${t('leaveTrip')}</button></div>${p.n ? V.avancement() : ''}${reste === null ? '' : `<p class="hint">${reste >= 0 ? `${t('cmpLeft')}${dp()}${eur(reste)}` : `<span class="w">${t('cmpOver')} ${eur(-reste)}</span>`}</p>`}
-  <div class="srch esp envie">${ic('plus')}<input id="envie" autocomplete="off" maxlength="60" enterkeyhint="done" aria-label="${t('treat')}" placeholder="${t('treat')}"><button class="link" data-a="envie">${t('addShort')}</button></div><div class="chips">${envies().map(n => `<button data-a="envie" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+  ${V.ajout()}
   ${V.regler()}${p.n ? articles : `<p class="hint">${t('emptyList')}</p>`}<div class="btns">${bouton('done', t('finishTrip'), { i: 'check', alt: p.nb ? 0 : 1 })}</div>`;
 };
-/** « lait » → Lait demi-écrémé, « oeufs » → Œufs : le nom exact, sinon un seul mot par lequel un article commence (« lait » n'est pas « lait de coco »). « Chocolat au lait » reste une envie. */
-const compose = i => /\sde\s|\sd['’]/.test(ING[i].n[0]);
-function trouver(s) {
-  const id = memeNom(E(), s); if (id) return id; const k = plat(s).replace(/s$/, ''); if (/\s/.test(k) || k.length < 3) return null;
-  return Object.keys(ING).filter(i => [].concat(ING[i].n).some(n => plat(n).split(/\s/)[0].replace(/s$/, '') === k)).sort((a, b) => compose(a) - compose(b) || gn(a).length - gn(b).length)[0] || null;
-}
-/** Article ajouté sur le moment : reconnu s'il existe déjà, sinon créé tel quel. Il entre dans la même liste, donc dans le total, le prix et le ticket. */
-function ajouter(nom) {
-  const s = nom.replace(/\s+/g, ' ').trim(); if (!s) return; const ops = []; let id = trouver(s); if (!id) { const [i, o] = libre(s); id = i; ops.push(o); }
-  jouer([...ops, ['skip', `${seance().cle}|${id}`, null], ['extra', id, (E().extra[id] || 0) + (ops.length ? 1 : G(id).rayon === 'other' ? 1 : G(id).paquet)]], `${t('added')}${dp()}${ops.length ? s : gn(id)}`);
-}
 D.fin = () => {
   const c = courant(), f = filtre(), { buy } = calc(), cle = seance().cle, pris = Object.keys(buy).filter(i => E().cart[`${cle}|${i}`] && (!f || C.magasinDe(E(), i, c?.id) === f)), R = C.repartir(E(), Object.fromEntries(pris.map(i => [i, buy[i]])), c?.id), L = Object.keys(R), reste = Object.keys(buy).length - pris.length;
   saisir({ fin: L }); const somme = m => { const x = C.total(E(), m, R[m], cle); return x.v ? x.v : ''; };
@@ -49,7 +32,6 @@ function terminer() {
 }
 Object.assign(A, {
   partir() { changer({ d: auj() }); P.tab = 'list'; garderPref(); redessiner(); }, quittercourses() { changer(null); if ($('dlg').open) $('dlg').close(); redessiner(); },
-  envie(v) { const s = v || $('envie').value; if (s.trim()) ajouter(s); if (!v) $('envie')?.focus(); },
   done: () => D.fin(), finsimple() { terminer(); }, ticketseul() { changer(null); $('dlg').close(); redessiner(); A.ticket(); },
   /* Le choix de la photo doit s'ouvrir dans le même appui : Safari le refuse après une attente. */
   finticket() { if (terminer()) A.ticket(); },

@@ -9,8 +9,15 @@ import './foyers.js';
 import './journal.js';
 import './idees.js';
 import './comparaison.js';
-import { chercherAussi } from './suggestions.js';
+import './suggestions.js';
+import './avec.js';
+import './ajout.js';
+import './reserves.js';
+import './cuisine.js';
+import './variantes.js';
+import './planning.js';
 import './glisser.js';
+import './balayer.js';
 import './manquants.js';
 import './courses.js';
 import { listeProduits } from './produit.js';
@@ -23,7 +30,7 @@ function sommes() {
   const p = panier(); if (!p.n) return '';
   return `<div class="somme"><span><small>${t('plannedTotal')}</small><b class="num">${p.prevu.m === p.n ? '?' : eur(p.prevu.v)}</b><small>${p.prevu.m ? `${p.prevu.m} ${t('missing')}` : ''}</small></span><span><small>${t('inBasketTotal')}</small><b class="num">${eur(p.pris.v)}</b><small>${p.pris.m ? `${p.pris.m} ${t('missing')}` : ''}</small></span>${p.nb ? `<button class="btn" data-a="done">${t('finish')}</button>` : ''}</div>`;
 }
-const resultats = () => P.tab === 'stores' ? V.resMag() : P.sub === 'week' ? V.resPlan() : V.resRec();
+const resultats = () => P.tab === 'stores' ? V.resMag() : P.tab === 'stock' ? V.resReserves() : P.sub === 'week' ? V.resPlan() : V.resRec();
 function dessiner(garde) {
   document.documentElement.lang = P.lang; if (!N.connecte) return $('lf') ? undefined : connexion();
   const m = $('main'), y = m.scrollTop, x = [...m.querySelectorAll('.hs,.chips')].map(e => e.scrollLeft), tab = TABS.find(a => a[0] === P.tab) || TABS[0], saisie = document.activeElement?.id === 'q' && garde; $('app').hidden = false; $('login').hidden = true;
@@ -43,7 +50,7 @@ let attente;
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { F.q = e.target.value; F.nb = 30; $('res').innerHTML = resultats(); }
   if (e.target.id === 'fmq') { S.filtre = plat(e.target.value); $('prods').innerHTML = listeProduits(); }
-  if (e.target.id === 'fr1' && S.liste) { const k = plat(e.target.value); $('chx').innerHTML = S.liste(k); $('reco').hidden = !!k; chercherAussi(k, 'plusmonde'); }
+  if (e.target.id === 'fr1' && S.liste) D.filtrer();
   if (e.target.id === 'fc') { clearTimeout(attente); const q = e.target.value.trim(); if (q.length > 1) attente = setTimeout(async () => { try { const L = await api(`lieux?q=${encodeURIComponent(q)}`); if ($('fc')?.value.trim() === q) { S.L = L; mal(''); D.lieux(L); } } catch (x) { if ($('err')) mal(erreur(x)); } }, 600); }
 });
 document.addEventListener('change', e => {

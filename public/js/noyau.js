@@ -4,10 +4,11 @@
  * Tout est gardé dans le téléphone : l'app s'ouvre et s'utilise sans réseau, les différences partent au retour du réseau.
  */
 /* Remplacée à chaque mise en ligne, comme dans service-worker.js. */
-export const VERSION = 'courses-20261226154626';
+export const VERSION = 'courses-20261226184458';
 import { etatVide, seanceSemaine, seanceTout } from '/partage/calcul.js';
 import { iso, jourSemaine, lundi, plus } from '/partage/dates.js';
 import { chez, ou, ranger } from '/partage/maisons.js';
+import { accorder } from '/partage/restes.js';
 import { appliquer, differences, integrer } from '/partage/synchro.js';
 
 localStorage.removeItem('courses-etat'); /* format d'avant les maisons */
@@ -72,6 +73,8 @@ export function synchro() {
 export const faire = ops => faireBrut(ranger(maison(), ops));
 /** Même chose avec des clés déjà complètes : annulation, ou autre maison. */
 export function faireBrut(ops) {
+  /* Un plat déplacé, changé ou effacé entraîne ses restes : le plan enregistré reste toujours d'accord avec lui-même. */
+  if (ops.some(o => o[0] === 'plan')) { const plan = { ...N.E.plan }; for (const [c, k, v] of ops) if (c === 'plan') { if (v) plan[k] = v; else delete plan[k]; } const suite = accorder(plan); N.restesSuivis = suite.length; ops = [...ops, ...suite]; } else N.restesSuivis = 0;
   const inverse = ops.map(([c, k]) => [c, k, N.E[c][k] === undefined ? null : structuredClone(N.E[c][k])]).reverse();
   appliquer(N.E, structuredClone(ops)); rafraichir(); garder(); synchro(); return inverse;
 }

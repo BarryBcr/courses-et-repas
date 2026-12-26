@@ -3,31 +3,32 @@
  * Fonctions pures : même code sur le téléphone, sur le serveur et dans les tests. Aucune lecture d'horloge ici.
  *
  * État partagé E = { collection: { clé: valeur } } :
- *   plan 'date|moment' {r,p}       pan id {i,q,exp,de?,gel?}      hist id {d,v,s}        recs id recette
+ *   plan 'date|moment' {r,p,de?,gel?} (de = reste de cet autre repas, voir restes.js ; n = portions à cuisiner, calculé par chez())
+ *   pan id {i,q,exp,de?,gel?}      hist id {d,v,s}        recs id recette
  *   ings id ingrédient             like recette ±1                extra ing quantité     mag id magasin
  *   adj/skip/cart/geler 'lundi|ing' (propres à une semaine)       prix 'magasin|ing' {p,k,d,w}
  * E est ici l'état d'UNE maison, rendu par chez() (maisons.js). Collections communes et clés complètes : MODELE.md.
  *   achat ing = magasin où on achète cet article (absent : le magasin principal)
  *   manque 'magasin|ing' {d,w} = introuvable dans ce magasin (w auto = cherché sans résultat, main = dit par nous)
  *   geler : 1 = à congeler en rentrant, 2 = pris maintenant même s'il est fragile
+ *   fixe ing {q,d?} = à acheter chaque semaine, d = dernier achat ; jete id {d,i,q,v?} = jeté ce jour-là, v = valeur en euros
+ *   mini ing = quantité à toujours avoir ; cuit 'date|moment' = recette déjà cuisinée, réserves déjà retirées ; verif ing {d,q?} = réserve confirmée ce jour-là
  *   foyer id {j,d}                 reg réglages (bud, conso)      choix 'enseigne|ing' {id,n}
  */
 import { ING, ingredient } from './ingredients.js';
 import { RECETTES } from './recettes.js';
 import { ecart, jourSemaine, lundi, plus } from './dates.js';
+import { TOUS, echanger } from './restes.js';
 
 export const MOMENTS = ['m', 'l', 'd'];
-export const COLLECTIONS = ['plan', 'pan', 'hist', 'recs', 'ings', 'like', 'extra', 'mag', 'adj', 'skip', 'cart', 'geler', 'prix', 'foyer', 'reg', 'choix', 'maisons', 'gens', 'presence', 'situations', 'regime', 'avis', 'achat', 'manque'];
+export { echanger };
+export const COLLECTIONS = ['plan', 'pan', 'hist', 'recs', 'ings', 'like', 'extra', 'mag', 'adj', 'skip', 'cart', 'geler', 'prix', 'foyer', 'reg', 'choix', 'maisons', 'gens', 'presence', 'situations', 'regime', 'avis', 'achat', 'manque', 'rythme', 'equip', 'mini', 'cuit', 'verif', 'fixe', 'jete'];
 export const etatVide = () => Object.fromEntries(COLLECTIONS.map(c => [c, {}]));
-export const recettes = E => [...Object.entries(E.recs).map(([id, r]) => ({ ...r, id, own: 1 })).reverse(), ...RECETTES];
+/* Notre version d'une recette fournie (`de`) hérite de son nom, de sa préparation et de sa photo tant qu'on ne les change pas, et prend sa place dans les listes. */
+const aNous = (id, r) => { const o = r.de && FIXES.get(r.de); return o ? { n: o.n, h: o.h, ...(o.sansPhoto ? {} : { img: `/img/${o.id}.jpg` }), ...(o.pays ? { pays: o.pays } : {}), ...r, id, own: 1 } : { ...r, id, own: 1 }; };
+export const recettes = E => { const L = Object.entries(E.recs), prises = new Set(L.map(([, r]) => r.de).filter(Boolean)); return [...L.map(([id, r]) => aNous(id, r)).reverse(), ...(prises.size ? RECETTES.filter(r => !prises.has(r.id)) : RECETTES)]; };
 const FIXES = new Map(RECETTES.map(r => [r.id, r]));
-export const recette = (E, id) => FIXES.get(id) || (Object.hasOwn(E.recs, id) ? { ...E.recs[id], id, own: 1 } : null);
-
-/** Échange deux repas (ou déplace vers une case libre). Un nombre de convives fixé suit son plat ; sinon il se recalcule selon qui est là. */
-export function echanger(E, a, b) {
-  const net = e => e ? { r: e.r, ...(e.auto ? {} : { p: e.p }) } : null; if (a === b || !E.plan[a]) return [];
-  return [['plan', b, net(E.plan[a])], ['plan', a, net(E.plan[b])]];
-}
+export const recette = (E, id) => FIXES.get(id) || (Object.hasOwn(E.recs, id) ? aNous(id, E.recs[id]) : null);
 
 /** Courses le samedi qui précède la semaine (magasins fermés le dimanche en Allemagne), jamais dans le passé. */
 export const jourCourses = (sem, auj) => { const d = plus(sem, -2); return d > auj ? d : auj; };
@@ -52,17 +53,37 @@ function prendre(lots, id, n, jour) {
   return pris;
 }
 const lotsDe = E => Object.entries(E.pan).map(([id, b]) => ({ ...b, id })).sort((a, b) => a.exp < b.exp ? -1 : a.exp > b.exp ? 1 : a.id < b.id ? -1 : 1);
+/* Notre version d'une recette et l'originale sont le même plat : changer un ingrédient après avoir cuisiné ne doit pas tout retirer une deuxième fois. */
+const souche = (E, id) => (Object.hasOwn(E.recs, id) && E.recs[id].de) || id;
+/** Ce repas a déjà été cuisiné et retiré des réserves. Un autre plat mis à sa place depuis compte à nouveau. */
+export const dejaCuit = (E, k) => !!E.cuit[k] && !!E.plan[k] && souche(E, E.cuit[k]) === souche(E, E.plan[k].r);
 function* besoins(E, jour) {
-  for (const s of MOMENTS) { const e = E.plan[`${jour}|${s}`], r = e && recette(E, e.r); if (r) for (const [id, x] of r.i) if (ingredient(E, id)) yield [id, x * e.p / r.p]; }
+  /* Un reste ne demande rien : son plat d'origine est déjà compté pour tout le monde. */
+  for (const s of TOUS) if (!dejaCuit(E, `${jour}|${s}`)) for (const x of duRepas(E, `${jour}|${s}`)) yield x;
 }
+/** Ingrédients d'un seul repas : [[id, quantité]], vide pour un reste ou si personne ne mange. */
+function duRepas(E, k) { const e = E.plan[k], n = e ? e.n ?? e.p : 0, r = n > 0 && recette(E, e.r); return r ? r.i.filter(([id]) => ingredient(E, id)).map(([id, x]) => [id, x * n / r.p]) : []; }
+/** Ce qui reste d'un aliment, sans les lots périmés. */
+const restant = (lots, id, auj) => lots.reduce((a, b) => b.i === id && b.exp >= auj ? a + b.q : a, 0);
+/** « Toujours en avoir » vaut pour ce qui se range dans les réserves : les produits de la maison ont leur propre suivi, et les articles libres n'y entrent jamais (ils reviendraient sans fin). */
+export const stockable = g => !!g && g.rayon !== 'maison' && g.rayon !== 'other';
 
 /** Produits de la maison à racheter : la durée prévue se termine avant les courses suivantes. */
 export const foyerDu = (E, jour) => Object.entries(E.foyer).filter(([id, f]) => ingredient(E, id) && ecart(jour, plus(f.d, f.j)) <= 7).map(([id]) => id);
 
-/** Liste d'une séance (ou de la semaine dont on donne le lundi) : buy à acheter, use pris dans les réserves, tot besoin total, late trop fragile pour être acheté d'avance, fin dernier jour où chaque article sert. */
+/** Article de chaque semaine à racheter : cinq jours, et non sept, parce qu'on ne fait pas ses courses à heure fixe. */
+export const fixeDu = (E, id, jour) => !!ingredient(E, id) && !(E.fixe[id].d && ecart(E.fixe[id].d, jour) < 5);
+/** Pour quels repas de la séance un article est acheté : [{ k: 'date|moment', r, n }]. */
+export function raisons(E, laquelle, auj, id) {
+  const S = seance(laquelle), L = [];
+  for (let j = S.du > auj ? S.du : auj; j <= S.au; j = plus(j, 1)) for (const s of TOUS) { const k = `${j}|${s}`, n = dejaCuit(E, k) ? 0 : duRepas(E, k).reduce((a, [i, x]) => i === id ? a + x : a, 0); if (n > 0) L.push({ k, r: E.plan[k].r, n }); }
+  return L;
+}
+
+/** Liste d'une séance (ou de la semaine dont on donne le lundi) : buy à acheter, use pris dans les réserves, tot besoin total, late trop fragile pour être acheté d'avance, fin dernier jour où chaque article sert, min part de buy qui remonte une réserve à son minimum. */
 export function calculer(E, laquelle, auj) {
   const S = seance(laquelle), sem = S.cle, fin = {};
-  const lots = lotsDe(E), buy = {}, use = {}, tot = {}, late = {}, sd = S.tout ? auj : jourCourses(S.du, auj), geler = propres(E.geler, sem);
+  const lots = lotsDe(E), buy = {}, use = {}, tot = {}, late = {}, min = {}, sd = S.tout ? auj : jourCourses(S.du, auj), geler = propres(E.geler, sem);
   const ajoute = (o, k, n) => { o[k] = (o[k] || 0) + n; };
   for (let j = auj; j <= S.au; j = plus(j, 1)) for (const [id, n] of besoins(E, j)) {
     const pris = prendre(lots, id, n, j), reste = n - pris;
@@ -72,10 +93,14 @@ export function calculer(E, laquelle, auj) {
     if (ingredient(E, id).garde < ecart(sd, j) && !geler[id]) { late[id] ??= { q: 0, d: j }; late[id].q += reste; } else ajoute(buy, id, reste);
   }
   for (const id in E.extra) if (ingredient(E, id)) ajoute(buy, id, E.extra[id]);
+  /* Après les repas : ce qu'ils laissent compte déjà, comme ce qu'on ajoute à la main. Sinon le minimum serait acheté une deuxième fois. */
+  for (const id in E.mini) if (stockable(ingredient(E, id))) { const n = E.mini[id] - restant(lots, id, auj) - (E.extra[id] || 0); if (n > .01) { ajoute(buy, id, n); min[id] = n; } }
   for (const id of foyerDu(E, sd)) if (!buy[id]) buy[id] = 1;
+  /* « Chaque semaine » est un plancher, pas un ajout : si les repas en demandent déjà assez, rien ne change. */
+  for (const id in E.fixe) if (fixeDu(E, id, sd)) buy[id] = Math.max(buy[id] || 0, E.fixe[id].q);
   const skip = propres(E.skip, sem), retires = Object.keys(skip).filter(id => buy[id]);
   for (const id of retires) delete buy[id];
-  return { buy, use, tot, late, retires, fin };
+  return { buy, use, tot, late, retires, fin, min };
 }
 
 export const prixDe = (E, mag, id) => E.prix[`${mag}|${id}`] || null;
@@ -151,6 +176,7 @@ export function terminer(E, { sem: laquelle, auj, mag, nomMag, seul, paye = {}, 
     else if (g.rayon !== 'other') ops.push(['pan', nouvelId(), { i: id, q: n.k * n.n, exp: choix === 2 && fin[id] > garde ? fin[id] : garde, ...(S.du > auj ? { de: S.du } : {}), ...(gel ? { gel: 1 } : {}) }]);
     for (const c of ['adj', 'geler']) if (E[c][`${sem}|${id}`]) ops.push([c, `${sem}|${id}`, null]);
     if (E.extra[id]) ops.push(['extra', id, null]);
+    if (E.fixe[id]) ops.push(['fixe', id, { ...E.fixe[id], d: auj }]);
   }
   /* Le montant vraiment payé l'emporte sur l'estimation. */
   for (const m in v) if (paye[m] !== undefined) v[m] = paye[m];
@@ -176,9 +202,25 @@ export function consommerPasses(E, auj) {
   if (dernier >= hier) return [];
   const lots = lotsDe(E);
   for (let j = plus(dernier, 1); j <= hier; j = plus(j, 1)) for (const [id, n] of besoins(E, j)) prendre(lots, id, n, j);
-  const ops = [];
-  for (const { id, ...b } of lots) if (b.q !== E.pan[id].q) ops.push(['pan', id, b.q > .5 || (ingredient(E, b.i).u === 'p' && b.q > .05) ? { ...b, q: Math.round(b.q * 100) / 100 } : null]);
-  return [...ops, ['reg', 'conso', hier]];
+  /* Un jour fermé n'est plus jamais relu : ses « déjà cuisiné » ne servent plus. */
+  return [...entames(E, lots), ...Object.keys(E.cuit).filter(k => k.slice(0, 10) <= hier).map(k => ['cuit', k, null]), ['reg', 'conso', hier]];
+}
+/** Lots changés par une prise. Une miette qui reste au fond du paquet ne compte plus. */
+const entames = (E, lots) => lots.filter(b => b.q !== E.pan[b.id].q).map(({ id, ...b }) => ['pan', id, b.q > .5 || (ingredient(E, b.i).u === 'p' && b.q > .05) ? { ...b, q: Math.round(b.q * 100) / 100 } : null]);
+
+/**
+ * « J'ai cuisiné » : les ingrédients de ce repas du jour quittent les réserves tout de suite, restes pour plus tard compris.
+ * La marque `cuit` empêche besoins() de les compter encore : ni la liste, ni le passage du jour ne les retire une deuxième fois.
+ */
+export function cuisiner(E, k, auj) {
+  const jour = k.slice(0, 10), L = duRepas(E, k); if (jour !== auj || !L.length || dejaCuit(E, k) || E.reg.conso >= jour) return [];
+  const lots = lotsDe(E); for (const [id, n] of L) prendre(lots, id, n, jour);
+  return [...entames(E, lots), ['cuit', k, E.plan[k].r]];
+}
+/** Ce qui restera de chaque aliment après les repas prévus jusqu'à `au` : { ing: quantité }. */
+export function apresRepas(E, auj, au) {
+  const lots = lotsDe(E), R = {}; for (let j = auj; j <= au; j = plus(j, 1)) for (const [id, n] of besoins(E, j)) prendre(lots, id, n, j);
+  for (const b of lots) R[b.i] ??= restant(lots, b.i, auj); return R;
 }
 
 /** Recettes faisables avec les réserves : part disponible, puis ce qui périme le plus tôt. Les restes déjà promis aux repas prévus sont mis de côté. */
@@ -204,6 +246,7 @@ export function rappels(E, auj) {
   const sortir = {}; for (const [id, n] of besoins(E, demain)) sortir[id] = (sortir[id] || 0) + n;
   const ids = Object.keys(sortir).filter(id => gel[id] && (frais[id] || 0) < sortir[id]);
   if (ids.length) out.push({ type: 'sortir', ids });
+  const plats = TOUS.map(s => E.plan[`${demain}|${s}`]).filter(e => e?.reste && e.gel).map(e => e.r); if (plats.length) out.push({ type: 'reste', plats: [...new Set(plats)] });
   if (jourSemaine(auj) === 5) { const n = Object.keys(calculer(E, seanceTout(E, auj), auj).buy).length; if (n) out.push({ type: 'courses', n }); }
   const du = Object.keys(E.foyer).filter(id => ingredient(E, id) && plus(E.foyer[id].d, E.foyer[id].j) === plus(auj, 3));
   if (du.length) out.push({ type: 'foyer', ids: du });

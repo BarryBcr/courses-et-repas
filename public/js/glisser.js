@@ -12,11 +12,16 @@ function lever() {
 function suivre() {
   g.fantome.style.transform = `translate(${g.x - 40}px,${g.y - 30}px)`; const c = cible(g.x, g.y); if (c?.e !== g.c?.e) { g.c?.e.classList.remove('cible'); c?.e.classList.add('cible'); } g.c = c;
 }
+/* Tenu une seconde contre le bord gauche ou droit, le repas passe à la semaine d'à côté. La case d'origine quitte l'écran redessiné mais reste dans la page : la retirer couperait le geste au doigt. */
+function bord() {
+  const b = $('main').getBoundingClientRect(), n = g.x < b.left + 26 ? -1 : g.x > b.right - 26 ? 1 : 0; if (!n || n !== g.bord) { g.bord = n; g.depuis = Date.now(); return; }
+  if (Date.now() - g.depuis < 800) return; g.depuis = Date.now(); g.c?.e.classList.remove('cible'); g.c = null; const e = g.e; e.classList.add('partie'); document.body.append(e); A.tourner(n); navigator.vibrate?.(12); suivre();
+}
 /* Près du bord, l'écran défile tout seul pour atteindre les autres jours. */
-function defiler() { if (!g?.fantome) return; const m = $('main'), b = m.getBoundingClientRect(), d = g.y < b.top + 60 ? -9 : g.y > b.bottom - 60 ? 9 : 0; if (d) { m.scrollTop += d; suivre(); } requestAnimationFrame(defiler); }
+function defiler() { if (!g?.fantome) return; bord(); const m = $('main'), b = m.getBoundingClientRect(), d = g.y < b.top + 60 ? -9 : g.y > b.bottom - 60 ? 9 : 0; if (d) { m.scrollTop += d; suivre(); } requestAnimationFrame(defiler); }
 function fin(poser) {
   if (!g) return; clearTimeout(g.minuteur); const { fantome, e, c, v } = g; g = null; if (!fantome) return;
-  fantome.remove(); e.classList.remove('leve'); c?.e.classList.remove('cible'); document.body.classList.remove('glisse'); clicVole = Date.now(); if (poser && c) A.echanger(`${v}>${c.v}`);
+  fantome.remove(); e.classList.remove('leve'); if (e.classList.contains('partie')) e.remove(); c?.e.classList.remove('cible'); document.body.classList.remove('glisse'); clicVole = Date.now(); if (poser && c) A.echanger(`${v}>${c.v}`);
 }
 const commencer = () => { if (g && !g.fantome) { lever(); requestAnimationFrame(defiler); } };
 document.addEventListener('pointerdown', ev => {

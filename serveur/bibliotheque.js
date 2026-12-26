@@ -5,11 +5,13 @@
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ING, ingredient } from '../partage/ingredients.js';
-import { presents } from '../partage/maisons.js';
-import { CODES, REGIONS } from '../partage/pays.js';
+import { chez, presents } from '../partage/maisons.js';
+import { CODES, compterLieux, estDe } from '../partage/pays.js';
 import { recommander } from '../partage/recommander.js';
 import { table } from '../partage/regimes.js';
 import { interne } from './base.js';
+import { manqueMateriel } from '../partage/materiel.js';
+import { chercherAvec } from '../partage/depuis-ingredients.js';
 import { chercherBrut, ingredientAnglais } from './catalogues.js';
 import * as chatgpt from './chatgpt.js';
 import { aujourdhui, complet, ecrire } from './etat.js';
@@ -75,18 +77,22 @@ export const enMarche = () => toutes().length > 0 || +(interne.lire('monde_echec
 
 const plat = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ').replace(/œ/g, 'oe').trim();
 const convives = (E, maison, jour, gens) => { const L = presents(E, maison, jour); return L.length ? L : (Array.isArray(gens) ? gens : []).filter(g => Object.hasOwn(E.gens, g)); };
-/** Recherche par mot (titre, ingrédient, pays) et par région, 24 à la fois. Ce qui va à tout le monde d'abord. */
-export function chercher({ q, region, page, maison }) {
+/** Recherche par mot (titre, ingrédient, pays), par région et par pays, 24 à la fois. Ce qui va à tout le monde d'abord. `comptes` = plats par région et par pays pour la même recherche, avant de choisir un lieu. */
+export function chercher({ q, region, pays, page, maison, avec }) {
   const E = complet(), jour = aujourdhui(), m = Object.hasOwn(E.maisons, maison) ? maison : Object.keys(E.maisons)[0], gens = convives(E, m, jour, Object.keys(E.gens).filter(g => E.gens[g].m === m)), k = plat(q || '').slice(0, 60), P = Math.max(0, Math.min(60, +page || 0)), deja = new Set(Object.values(E.recs).map(r => r.src));
   const noms = ['fr', 'en', 'de'].map(l => new Intl.DisplayNames(l, { type: 'region' })), va = r => !k || r.n.some(n => plat(n).includes(k)) || (r.pays && noms.some(n => plat(n.of(r.pays)).startsWith(k))) || r.i.some(([i]) => ingredient(E, i).n.some(n => plat(n).includes(k)));
-  const L = toutes().filter(r => !deja.has(r.id) && (region === 'desserts' ? r.dessert : !r.dessert) && (!REGIONS[region] || REGIONS[region].includes(r.pays)) && va(r)).map(r => ({ r, v: table(E, gens, r, jour).v })).sort((a, b) => (a.r.acc - b.r.acc) || ['ok', 'verif', 'non'].indexOf(a.v) - ['ok', 'verif', 'non'].indexOf(b.v) || (a.r.id < b.r.id ? -1 : 1));
-  return { n: L.length, L: L.slice(P * 24, P * 24 + 24).map(x => x.r), total: toutes().length };
+  const V = chez(E, m);
+  /* Une phrase (« j'ai des pommes de terre ») ou des aliments touchés : les recettes qui en servent le plus d'abord. */
+  const ids = String(avec || '').split(',').filter(i => ingredient(E, i)).slice(0, 5), sert = new Map(k || ids.length ? chercherAvec(E, toutes(), { texte: String(q || '').slice(0, 200), ids }).map(x => [x.r.id, x.n]) : []);
+  const T = toutes().filter(r => !deja.has(r.id) && (sert.has(r.id) || (!ids.length && va(r)))), plats = T.filter(r => !r.dessert), desserts = T.filter(r => r.dessert), comptes = { ...compterLieux(plats), desserts: desserts.length };
+  const L = (region === 'desserts' ? desserts : plats.filter(r => estDe(r, region, pays))).map(r => ({ r, v: table(E, gens, r, jour).v })).sort((a, b) => (a.r.acc - b.r.acc) || manqueMateriel(V, a.r).length - manqueMateriel(V, b.r).length || (sert.get(b.r.id) || 0) - (sert.get(a.r.id) || 0) || ['ok', 'verif', 'non'].indexOf(a.v) - ['ok', 'verif', 'non'].indexOf(b.v) || (a.r.id < b.r.id ? -1 : 1));
+  return { n: L.length, L: L.slice(P * 24, P * 24 + 24).map(x => x.r), total: toutes().length, comptes };
 }
 /** Propositions pour un ou plusieurs repas d'un coup. prevu = ce que le téléphone vient de poser et que la base n'a peut-être pas encore. */
 export function proposer(b) {
-  const E = structuredClone(complet()), jour = aujourdhui(), m = Object.hasOwn(E.maisons, b.maison) ? b.maison : Object.keys(E.maisons)[0], C = (Array.isArray(b.repas) ? b.repas : []).filter(c => /^20\d\d-\d\d-\d\d\|[mld]$/.test(c) && c.slice(0, 10) >= jour).slice(0, 6), sauf = (Array.isArray(b.sauf) ? b.sauf : []).map(String).slice(0, 800), n = Math.min(8, Math.max(1, +b.n || 3)), sortie = {}, pris = [];
+  const E = structuredClone(complet()), jour = aujourdhui(), m = Object.hasOwn(E.maisons, b.maison) ? b.maison : Object.keys(E.maisons)[0], C = (Array.isArray(b.repas) ? b.repas : []).filter(c => /^20\d\d-\d\d-\d\d\|[mlgcd]$/.test(c) && c.slice(0, 10) >= jour).slice(0, 6), sauf = (Array.isArray(b.sauf) ? b.sauf : []).map(String).slice(0, 800), n = Math.min(8, Math.max(1, +b.n || 3)), sortie = {}, pris = [];
   for (const c of C) {
-    const o = { maison: m, gens: convives(E, m, c.slice(0, 10), b.gens), ctx: c, auj: jour, n, biblio: toutes().filter(r => r.s && !r.acc) }, L = recommander(E, { ...o, sauf: [...sauf, ...pris] }); if (L.length < n) L.push(...recommander(E, { ...o, n: n - L.length, sauf: [...pris, ...L.map(x => x.r.id)], repos: 2 }));
+    const o = { maison: m, gens: convives(E, m, c.slice(0, 10), b.gens), ctx: c, auj: jour, n, biblio: toutes().filter(r => (r.s || c.endsWith('|g')) && !r.acc) }, L = recommander(E, { ...o, sauf: [...sauf, ...pris] }); if (L.length < n) L.push(...recommander(E, { ...o, n: n - L.length, sauf: [...pris, ...L.map(x => x.r.id)], repos: 2 }));
     pris.push(...L.map(x => x.r.id)); sortie[c] = L;
   }
   return sortie;

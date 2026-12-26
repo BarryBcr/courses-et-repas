@@ -4,8 +4,9 @@
  * calcul.js n'a donc jamais à connaître les maisons. ranger() refait le chemin inverse avant d'écrire.
  */
 import { plus } from './dates.js';
+import { resoudre } from './restes.js';
 
-export const PROPRES = ['plan', 'pan', 'extra', 'mag', 'adj', 'skip', 'cart', 'geler', 'foyer', 'achat'];
+export const PROPRES = ['plan', 'pan', 'extra', 'mag', 'adj', 'skip', 'cart', 'geler', 'foyer', 'achat', 'rythme', 'equip', 'mini', 'cuit', 'verif', 'fixe', 'jete'];
 const propre = new Set(PROPRES);
 export const JOURS_MAX = 92;
 
@@ -20,7 +21,8 @@ export const presents = (E, m, jour) => Object.keys(E.gens).filter(g => ou(E, g,
 export function chez(E, m) {
   const V = { ...E }, tete = `${m}~`, n = {};
   for (const c of PROPRES) { V[c] = {}; for (const k in E[c]) if (k.startsWith(tete)) V[c][k.slice(tete.length)] = E[c][k]; }
-  for (const k in V.plan) if (V.plan[k].p == null) { const j = k.slice(0, 10); V.plan[k] = { ...V.plan[k], p: n[j] ??= presents(E, m, j).length, auto: 1 }; }
+  for (const k in V.plan) if (V.plan[k].p == null) { const j = k.slice(0, 10); V.plan[k] = { ...V.plan[k], p: k.endsWith('|c') ? 0 : n[j] ??= presents(E, m, j).length, auto: 1 }; }
+  V.plan = resoudre(V.plan);
   V.reg = { ...(E.reg.bud ? { bud: E.reg.bud } : {}), ...(E.reg[`conso~${m}`] ? { conso: E.reg[`conso~${m}`] } : {}) };
   return V;
 }

@@ -4,7 +4,7 @@ import { A, jouer, redessiner } from './actions.js';
 import { calc } from './ecrans.js';
 import { D, S, saisir } from './fenetres.js';
 import { E, N, api, auj, seance } from './noyau.js';
-import { $, ERRZ, DEC, G, bouton, champ, chips, choix, courant, erreur, esc, eur, fenetre, gn, ic, logo, miens, origine, pas, plat, prixAuto, q, t, titre, unite } from './outils.js';
+import { $, ERRZ, DEC, G, bouton, champ, chips, choix, courant, dt, erreur, esc, eur, fenetre, gn, ic, logo, miens, nm, origine, pas, plat, prixAuto, q, t, titre, unite } from './outils.js';
 import { enseigne } from '/partage/enseignes.js';
 
 const magasin = () => miens().find(m => m.id === C.magasinDe(E(), S.id, courant()?.id)) || null;
@@ -22,6 +22,8 @@ export function listeProduits() {
   const surs = L.filter(o => !o.x), autres = L.filter(o => o.x);
   return `${chips('tri', [['total', t('byTotal')], ['unite', t('byUnit')]], S.tri || 'total')}${surs.map(ligne).join('')}${autres.length ? `<h3>${t('otherResults')}</h3>${autres.map(ligne).join('')}` : ''}${L.length ? '' : `<p class="hint">${t('noFilter')}</p>`}${x.erreur ? `<p class="hint">${esc(x.erreur)}</p>` : ''}${plus}`;
 }
+/** Pourquoi c'est dans la liste : les repas qui en ont besoin. Toucher un repas l'ouvre, et c'est là qu'on remplace l'ingrédient. */
+const pourQuoi = id => { const L = C.raisons(E(), seance(), auj(), id); return L.length ? `<section>${titre(t('fxFor'))}${L.slice(0, 8).map(x => `<button class="line" data-a="meal" data-v="${x.k}"><span><b>${esc(nm(C.recette(N.E, x.r).n))}</b><br><small>${dt(x.k.slice(0, 10), { weekday: 'long' })}, ${t(x.k.slice(11)).toLowerCase()}</small></span><b class="num">${q(Math.round(x.n * 10) / 10, G(id).u)}</b></button>`).join('')}<p class="hint">${t('fxChange')}</p></section>` : ''; };
 D.article = garde => {
   const { id } = S, c = magasin(), n = calc().buy[id], g = G(id); if (!n) return $('dlg').close();
   const p = c && C.prixDe(E(), c.id, id), k = C.paquets(E(), c?.id, id, n, seance().cle), gel = E().geler[`${seance().cle}|${id}`] === 1, pasLa = c && C.absent(E(), c.id, id), auto = c && prixAuto(c);
@@ -29,7 +31,8 @@ D.article = garde => {
     ${auto ? `<section>${titre(t('whichOne'))}${S.produits?.offres?.length > 8 ? `<div class="srch">${ic('magnifying-glass')}<input id="fmq" type="search" value="${esc(S.filtre || '')}" placeholder="${t('filterBrand')}" aria-label="${t('filterBrand')}" autocomplete="off" maxlength="40"></div>` : ''}<div id="prods">${listeProduits()}</div></section>` : ''}
     <section>${titre(t('byHand'))}${champ(t('brandName'), 'fnp', p && p.w !== 'auto' ? p.n || '' : '', 'maxlength="120" autocomplete="off"')}<div class="two">${champ(t('price'), 'fp', p ? p.p : '', DEC)}${champ(`${t('size')} (${unite(g.u)})`, 'fk', k.k, DEC)}</div>
     ${choix(t('whereBuy'), 'fmag', [['', `${t('mainStore')}${courant() ? ` (${courant().n})` : ''}`], ...miens().map(m => { const x = C.prixDe(E(), m.id, id); return [m.id, `${m.n}${x ? `, ${eur(x.p)}` : ''}`]; }), ['+', `+ ${t('otherStore')}`]], E().mag[E().achat[id]] ? E().achat[id] : '')}<div id="magneuf" hidden>${champ(t('storeName'), 'fmn', '', `maxlength="60" placeholder="${t('storeEx')}"`)}</div>${ERRZ}<div class="btns">${bouton('saveprice', t('save'))}</div></section>
-    <div class="btns">${g.gel ? bouton('gel', t(gel ? 'noFreeze' : 'toFreeze'), { i: 'snowflake', alt: 1 }) : ''}<div class="two">${g.rayon === 'maison' ? '' : bouton('gotit', t('gotIt'), { alt: 1 })}${bouton('skip', t('skip'), { alt: 1 })}</div>${c ? `<button class="link" data-a="${pasLa ? 'trouve' : 'introuvable'}">${t(pasLa ? 'foundAfterAll' : 'notHere')}</button>` : ''}<button class="link" data-a="hist" data-v="${id}">${t('history')}</button></div>`, garde);
+    ${pourQuoi(id)}
+    <div class="btns">${bouton('chaquesem', t(E().fixe[id] ? 'fxStop' : 'fxOn'), { i: E().fixe[id] ? 'check' : 'clock-countdown', alt: 1 })}${g.gel ? bouton('gel', t(gel ? 'noFreeze' : 'toFreeze'), { i: 'snowflake', alt: 1 }) : ''}<div class="two">${g.rayon === 'maison' ? '' : bouton('gotit', t('gotIt'), { alt: 1 })}${bouton('skip', t('skip'), { alt: 1 })}</div>${c ? `<button class="link" data-a="${pasLa ? 'trouve' : 'introuvable'}">${t(pasLa ? 'foundAfterAll' : 'notHere')}</button>` : ''}<button class="link" data-a="hist" data-v="${id}">${t('history')}</button></div>`, garde);
 };
 /** Affiche la fiche tout de suite, puis les marques dès qu'elles arrivent. */
 async function ouvrirProduits(large) {
@@ -42,6 +45,12 @@ async function ouvrirProduits(large) {
 }
 D.produits = ouvrirProduits;
 Object.assign(A, {
+  /** Le nombre de paquets affiché devient celui de chaque semaine : appuyer ne change rien à la liste du jour. */
+  chaquesem() {
+    const { id } = S, sem = seance().cle, c = magasin(); if (E().fixe[id]) jouer([['fixe', id, null], ...(C.raisons(E(), seance(), auj(), id).length || E().extra[id] ? [] : [['extra', id, E().fixe[id].q]])], t('fxOff'), { ouvert: 1 });
+    else { const k = C.paquets(E(), c?.id, id, calc().buy[id], sem); jouer([['fixe', id, { q: Math.round(k.k * k.n * 100) / 100 }], ['extra', id, null], ['adj', `${sem}|${id}`, null]], t('fxDone'), { ouvert: 1 }); }
+    D.article(1);
+  },
   item(v) { saisir({ id: v }); D.article(); ouvrirProduits(); },
   tri(v) { S.tri = v; $('prods').innerHTML = listeProduits(); },
   /** Rupture ou article que ce magasin ne vend pas : on le note, et on choisit où le prendre. */

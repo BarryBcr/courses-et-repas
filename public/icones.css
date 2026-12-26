@@ -2,6 +2,7 @@
 @font-face{font-family:Phosphor;src:url(polices/phosphor.woff2) format('woff2');font-display:block}
 @font-face{font-family:PhosphorPlein;src:url(polices/phosphor-fill.woff2) format('woff2');font-display:block}
 .ph,.ph-fill{font-family:Phosphor;font-style:normal;font-weight:400;speak:never;-webkit-font-smoothing:antialiased}.ph-fill{font-family:PhosphorPlein}
+.ph.ph-arrow-bend-down-right::before{content:'\e01a'}.ph-fill.ph-arrow-bend-down-right::before{content:'\e01a'}
 .ph.ph-arrows-clockwise::before{content:'\e094'}.ph-fill.ph-arrows-clockwise::before{content:'\e094'}
 .ph.ph-arrows-left-right::before{content:'\e0a0'}.ph-fill.ph-arrows-left-right::before{content:'\e0a0'}
 .ph.ph-article::before{content:'\e0a8'}.ph-fill.ph-article::before{content:'\e0a8'}
@@ -13,13 +14,18 @@
 .ph.ph-calendar-blank::before{content:'\e10a'}.ph-fill.ph-calendar-blank::before{content:'\e10a'}
 .ph.ph-calendar-check::before{content:'\e712'}.ph-fill.ph-calendar-check::before{content:'\e712'}
 .ph.ph-caret-down::before{content:'\e136'}.ph-fill.ph-caret-down::before{content:'\e136'}
+.ph.ph-caret-left::before{content:'\e138'}.ph-fill.ph-caret-left::before{content:'\e138'}
 .ph.ph-caret-right::before{content:'\e13a'}.ph-fill.ph-caret-right::before{content:'\e13a'}
+.ph.ph-caret-up::before{content:'\e13c'}.ph-fill.ph-caret-up::before{content:'\e13c'}
 .ph.ph-carrot::before{content:'\ed38'}.ph-fill.ph-carrot::before{content:'\ed38'}
 .ph.ph-chart-line-up::before{content:'\e156'}.ph-fill.ph-chart-line-up::before{content:'\e156'}
 .ph.ph-check::before{content:'\e182'}.ph-fill.ph-check::before{content:'\e182'}
 .ph.ph-check-circle::before{content:'\e184'}.ph-fill.ph-check-circle::before{content:'\e184'}
 .ph.ph-cheese::before{content:'\e9fe'}.ph-fill.ph-cheese::before{content:'\e9fe'}
+.ph.ph-circle::before{content:'\e18a'}.ph-fill.ph-circle::before{content:'\e18a'}
+.ph.ph-clock::before{content:'\e19a'}.ph-fill.ph-clock::before{content:'\e19a'}
 .ph.ph-clock-countdown::before{content:'\ed2c'}.ph-fill.ph-clock-countdown::before{content:'\ed2c'}
+.ph.ph-clock-counter-clockwise::before{content:'\e1a0'}.ph-fill.ph-clock-counter-clockwise::before{content:'\e1a0'}
 .ph.ph-cloud-slash::before{content:'\e1b6'}.ph-fill.ph-cloud-slash::before{content:'\e1b6'}
 .ph.ph-code::before{content:'\e1bc'}.ph-fill.ph-code::before{content:'\e1bc'}
 .ph.ph-cooking-pot::before{content:'\e764'}.ph-fill.ph-cooking-pot::before{content:'\e764'}

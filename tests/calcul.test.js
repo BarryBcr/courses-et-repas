@@ -59,7 +59,7 @@ test('produit de la maison : dans la liste quand il arrive au bout, repart aprè
 test('chaque recette a sa photo, ses trois langues et des ingrédients connus', async () => {
   const { existsSync } = await import('node:fs');
   const photos = existsSync(new URL('../public/img/', import.meta.url)); /* La version publique est livrée sans photos. */
-  for (const r of RECETTES) { assert.ok(!photos || existsSync(new URL(`../public/img/${r.id}.jpg`, import.meta.url)), r.id); assert.equal(r.n.length, 3); assert.equal(r.h.length, 3); for (const [i, q] of r.i) assert.ok(ING[i] && q > 0, `${r.id}:${i}`); }
+  for (const r of RECETTES) { assert.ok(!photos || r.sansPhoto || existsSync(new URL(`../public/img/${r.id}.jpg`, import.meta.url)), r.id); assert.equal(r.n.length, 3); assert.equal(r.h.length, 3); for (const [i, q] of r.i) assert.ok(ING[i] && q > 0, `${r.id}:${i}`); }
 });
 test('liste répartie entre magasins : rien de perdu, une dépense par magasin, et on peut n\'en terminer qu\'un', () => cas(g => {
   const { r, E } = maison(g), M = ['a', 'b', 'c'], SAM = C.jourCourses(SUIV, AUJ); for (const m of M) { E.mag[m] = { n: m }; for (const i of ids) if (r() < .7) E.prix[`${m}|${i}`] = { p: entre(r, 1, 900) / 100, k: ING[i].paquet, d: AUJ, w: 'main' }; }

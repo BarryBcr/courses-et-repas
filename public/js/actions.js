@@ -3,9 +3,7 @@ import * as C from '/partage/calcul.js';
 import { ecart, estDate, plus } from '/partage/dates.js';
 import { E, N, P, api, auj, faire, faireBrut, garderPref, lieu, maison, nouvelId, oublier, seance, sem, vue } from './noyau.js';
 import { arreter, reduire, scanner } from './capteurs.js';
-import { idees } from '/partage/gouts.js';
-import { fixer } from '/partage/reserves.js';
-import { convives } from './verdicts.js';
+import { confirmer } from '/partage/reserves.js';
 import { F, aChercher, calc, filtre, sansPrix } from './ecrans.js';
 import { rangees } from './moment.js';
 import { D, S, saisir } from './fenetres.js';
@@ -14,12 +12,12 @@ import { $, G, annuler, cleLieu, courant, erreur, fermer, gn, mal, miens, nombre
 let dessiner = () => {}; export const brancher = f => { dessiner = f; };
 const R = id => C.recette(N.E, id), cle = id => `${seance().cle}|${id}`;
 /** Applique, ferme, redessine ; avec un message, propose d'annuler. */
-export function jouer(ops, msg, { ouvert, brut } = {}) { const inv = (brut ? faireBrut : faire)(ops); if (!ouvert) fermer(); dessiner(true); if (msg) toast(msg, () => { faireBrut(inv); dessiner(true); }); }
+export function jouer(ops, msg, { ouvert, brut } = {}) { const inv = (brut ? faireBrut : faire)(ops); if (!ouvert) fermer(); dessiner(true); const n = N.restesSuivis, dit = n ? `${msg || t('saved')}. ${n} ${t(n > 1 ? 'leftsFollow' : 'leftFollow')}` : msg; if (dit) toast(dit, () => { faireBrut(inv); dessiner(true); }); }
 /** Pose plusieurs repas d'un coup et montre la semaine entière. */
 /** `ops` crée les recettes nouvelles : elles ne sont pas encore connues quand on prépare les repas. */
 export function ajouterSemaine(ops, L) { P.sub = 'week'; P.vue = 'tout'; F.q = ''; P.tab = 'week'; garderPref(); jouer([...ops, ...L.flatMap(([v, m]) => repas(v, m, ops.find(o => o[1] === m.r)?.[2] || R(m.r)))], t('filled')); }
 export const redessiner = garde => dessiner(garde);
-export const aller = tab => { fermer(); P.tab = tab; F.q = ''; garderPref(); dessiner(); if (tab === 'stores') chargerMagasins(); };
+export const aller = tab => { fermer(); P.tab = tab; F.q = ''; F.avec = []; garderPref(); dessiner(); if (tab === 'stores') chargerMagasins(); };
 export const proteger = f => async v => { try { await f(v); } catch (e) { const m = erreur(e); if ($('dlg').open && $('err')) mal(m); else toast(m); } };
 /** Un repas ajouté remet dans la liste ce qu'on en avait retiré. */
 export function repas(v, m, r = m && R(m.r)) { const s = v.split('|')[0], ops = [['plan', v, m]]; if (r) for (const [i] of r.i) for (const k in E().skip) if (k.endsWith(`|${i}`) && C.concerne(k.slice(0, 10), s)) ops.push(['skip', k, null]); return ops; }
@@ -68,33 +66,25 @@ function article(achete) {
 }
 export const memoRecette = () => { S.n = $('fn').value; S.s = $('fw').value; S.t = $('ft').value; S.p = $('fpp').value; S.h = $('fh').value; S.rows = S.rows.map((r, i) => [$(`ri${i}`).value, $(`rq${i}`).value]); };
 const lotDe = (i, n, j, gel) => ['pan', nouvelId(), { i, q: n, exp: plus(auj(), Math.min(3000, Math.round(j))), ...(gel ? { gel: 1 } : {}) }];
+/** Durée écrite à la main : elle ne dit plus quand on l'a acheté, on note donc qu'on l'a vu aujourd'hui (voir douteux, partage/reserves.js). */
+const vu = i => ['verif', i, { ...E().verif[i], d: auj() }];
+/** Changer le nombre de convives d'un reste ne le détache pas de son plat. */
+const lie = () => { const e = E().plan[S.ctx]; return e?.reste ? { de: e.de, ...(e.gel ? { gel: 1 } : {}) } : {}; };
 const lireNotifs = async () => { const r = await navigator.serviceWorker?.getRegistration(); return r?.pushManager?.getSubscription(); };
 
 export const A = {
   close: fermer, undo: annuler, tostores: () => aller('stores'), tolist: () => aller('list'), tab: aller,
   vuesem(v) { P.vue = v; garderPref(); dessiner(true); }, voirjour(v) { vue.jour = v; P.vue = 'jour'; garderPref(); dessiner(true); },
   goweek() { P.sub = 'week'; vue.w = 0; vue.jour = null; aller('week'); }, cook() { P.sub = 'recipes'; F.rec = 'stock'; aller('week'); }, tostock() { P.stk = 'kitchen'; aller('stock'); }, tohouse() { P.stk = 'house'; aller('stock'); },
-  theme(v) { P.theme = v; garderPref(); window.poserTheme(v === 'clair'); D.reglages(); }, lang(v) { P.lang = v; garderPref(); dessiner(true); }, sub(v) { P.sub = v; F.q = ''; garderPref(); dessiner(); }, stk(v) { P.stk = v; garderPref(); dessiner(); }, w(v) { vue.w = +v; vue.jour = null; dessiner(true); }, day(v) { vue.jour = v; dessiner(true); }, flt(v) { F.rec = v; dessiner(true); }, sf(v) { F.mag = v; F.nb = 30; dessiner(true); }, plusmag() { F.nb += 40; dessiner(true); }, reessayer: () => { F.erreur = ''; dessiner(true); chargerMagasins(); },
+  theme(v) { P.theme = v; garderPref(); window.poserTheme(v === 'clair'); D.reglages(); }, lang(v) { P.lang = v; garderPref(); dessiner(true); }, sub(v) { P.sub = v; F.q = ''; F.avec = []; garderPref(); dessiner(); }, stk(v) { P.stk = v; garderPref(); dessiner(); }, day(v) { vue.jour = v; dessiner(true); }, flt(v) { F.rec = v; dessiner(true); }, sf(v) { F.mag = v; F.nb = 30; dessiner(true); }, plusmag() { F.nb += 40; dessiner(true); }, reessayer: () => { F.erreur = ''; dessiner(true); chargerMagasins(); },
   /* repas et recettes */
   meal(v) { const e = E().plan[v]; saisir({ ctx: v, mais: maison(), r: e.r, p: e.p, auto: e.auto }); D.recette(); }, rec(v) { saisir({ r: v, p: R(v).p }); D.recette(); },
   like(v) { const o = E().like[S.r] || 0; jouer([['like', S.r, o === +v ? null : +v]], '', { ouvert: 1 }); D.recette(1); },
-  autoserv() { jouer([['plan', S.ctx, { r: S.r }]], '', { ouvert: 1 }); S.p = E().plan[S.ctx].p; S.auto = 1; D.recette(1); },
-  serv(v) { S.auto = 0; S.fixe = 1; S.p = Math.min(12, Math.max(1, S.p + +v)); if (S.ctx) jouer([['plan', S.ctx, { r: S.r, p: S.p }]], '', { ouvert: 1 }); D.recette(1); },
+  autoserv() { jouer([['plan', S.ctx, { r: S.r, ...lie() }]], '', { ouvert: 1 }); S.p = E().plan[S.ctx].p; S.auto = 1; D.recette(1); },
+  serv(v) { S.auto = 0; S.fixe = 1; S.p = Math.min(12, Math.max(1, S.p + +v)); if (S.ctx) jouer([['plan', S.ctx, { r: S.r, p: S.p, ...lie() }]], '', { ouvert: 1 }); D.recette(1); },
   pick: v => D.choisir(v), picktout: v => D.choisir(v, 1), unmeal() { jouer([['plan', S.ctx, null]], t('removeMeal')); }, planit: () => D.creneau(), setslot(v) { jouer(repas(v, { r: S.r, ...(S.fixe ? { p: S.p } : {}) }), t('planned1')); },
-  /** Complète la semaine : jamais un plat interdit ou à vérifier pour un convive ; proche de nos goûts, et le moins de répétitions possible. */
-  fill() {
-    const essai = { ...N.E, plan: { ...N.E.plan } }, ops = [], dispo = new Map(C.avecReserves(E(), auj()).map(x => [x.r.id, x.part])); let vides = 0;
-    for (let i = 0; i < 7; i++) for (const s of C.MOMENTS) {
-      const jour = plus(sem(), i), v = `${jour}|${s}`; if (jour < auj() || R(E().plan[v]?.r)) continue; let r;
-      for (const repos of [10, 6, 3, 1]) if ([r] = idees(essai, { gens: convives(jour), jour, moment: s, n: 1, repos, bonus: x => (dispo.get(x.id) || 0) + Math.random() * .6 }), r) break;
-      if (r) { ops.push(['plan', v, { r: r.id }]); essai.plan[`${maison()}~${v}`] = { r: r.id }; } else vides++;
-    }
-    if (ops.length) jouer(ops, vides ? `${t('filled')}. ${t('someEmpty')}` : t('filled')); else if (vides) toast(t('someEmpty'));
-  },
-  newrec() { saisir({ n: '', s: 'ld', t: 20, p: 2, h: '', img: null, rows: [['pates', ''], ['tomate', '']] }); D.nouvelle(); }, editrec() { const r = R(S.r); saisir({ id: r.id, n: r.n, s: r.s, t: r.t, p: r.p, h: r.h, img: r.img, x: r.x, sans: r.sans, cr: r.cr, rows: r.i.map(x => [...x]) }); D.nouvelle(); }, morerow() { memoRecette(); S.rows.push(['oignon', '']); D.nouvelle(); },
+  morerow() { memoRecette(); S.rows.push(['oignon', '']); D.nouvelle(); },
   oterreste() { memoRecette(); S.x = null; D.nouvelle(); },
-  delrec() { jouer([['recs', S.r, null], ...Object.entries(E().plan).filter(([, e]) => e.r === S.r).map(([k]) => ['plan', k, null])], t('del')); },
-  saverec() { memoRecette(); const L = S.rows.map(([a, b]) => [a, parseFloat(String(b).replace(',', '.'))]).filter(x => x[1] > 0); if (L.some(x => !G(x[0]))) return mal('rPick'); const T = new Map; for (const [a, b] of L) T.set(a, Math.round(((T.get(a) || 0) + b) * 100) / 100); const i = [...T], n = S.n.trim(), p = Math.round(+S.p), min = Math.round(+S.t); if (!n || !i.length || !(p > 0 && p <= 20) || !(min > 0 && min <= 600)) return mal('rBad'); const neuve = S.id || `r${nouvelId()}`; F.rec = 'all'; F.q = ''; jouer([['recs', neuve, { n, s: S.s, p, t: min, h: S.h.trim(), i: i.slice(0, 40), ...(S.img ? { img: S.img } : {}), ...(S.x?.length ? { x: S.x } : {}), ...(S.sans ? { sans: S.sans } : {}), ...(S.cr && S.img ? { cr: S.cr } : {}) }], ...(S.ctx && !S.id ? [['plan', S.ctx, { r: neuve }]] : [])], t(S.ctx && !S.id ? 'planned1' : 'saved')); },
   saveing() { const n = $('gn').value.trim(), p = nombre('gp'), g = nombre('gg'), c = nombre('gc'); if (!n || !(p > 0) || !(g >= 0 && g <= 3650) || !(c >= 0 && c <= 720)) return mal('bad'); const id = `x${nouvelId()}`; faire([['ings', id, { n, rayon: $('gr').value, u: $('gu').value, paquet: p, garde: Math.round(g), gel: Math.round(c), ...($('gal').checked ? { al: [...document.querySelectorAll('.fam:checked')].map(e => e.value) } : {}) }]]); S.rows[S.ligne][0] = id; D.nouvelle(); },
   ideas() { saisir({ q: '' }); D.idees(); }, searchideas: proteger(async () => { S.q = $('fi2').value; $('err').textContent = `${t('loading')}…`; S.L = await api(`idees?q=${encodeURIComponent(S.q)}`); D.idees(S.L); }),
   idea: proteger(async v => { const r = S.L[v]; $('err').textContent = `${t('loading')}…`; const img = r.photo ? (await api('idees/photo', { corps: { photo: r.photo } }).catch(() => ({}))).img : null; saisir({ n: r.n, s: r.s, t: r.t, p: r.p, h: r.h, img, x: r.reste, rows: r.i.length ? r.i : [['oignon', '']] }); D.nouvelle(); }),
@@ -113,7 +103,7 @@ export const A = {
   prendre(v) { const g = G(v).gel; jouer([['geler', cle(v), g ? 1 : 2]], t(g ? 'toFreeze' : 'takenNow')); }, toutprendre() { jouer(Object.keys(calc().late).map(i => ['geler', cle(i), G(i).gel ? 1 : 2]), t('takenNow')); }, seance(v) { vue.l = v === 'tout' ? v : +v; F.chez = ''; dessiner(true); },
   /** Déjà à la maison : quitte la liste et le prix prévu, et entre dans les réserves. Un produit de la maison est noté racheté aujourd'hui. */
   gotit(v) {
-    const id = v || S.id, { buy, late } = calc(), s = seance(), n = (buy[id] || 0) + (late[id]?.q || 0); if (!n) return; const base = [['extra', id, null], ['cart', cle(id), null]];
+    const id = v || S.id, { buy, late } = calc(), s = seance(), n = (buy[id] || 0) + (late[id]?.q || 0); if (!n) return; const base = [['extra', id, null], ['cart', cle(id), null], ...(E().fixe[id] ? [['fixe', id, { ...E().fixe[id], d: auj() }]] : [])];
     if (G(id).rayon === 'maison') return jouer([...base, ['foyer', id, { j: E().foyer[id]?.j || G(id).garde, d: auj() }]], t('have'));
     jouer([...base, ['pan', nouvelId(), { i: id, q: G(id).u === 'p' ? Math.ceil(n - .001) : n, exp: plus(auj(), Math.max(G(id).garde, 14, ecart(auj(), s.au))), ...(s.du > auj() ? { de: s.du } : {}) }]], t('have'));
   },
@@ -130,11 +120,12 @@ export const A = {
   /* réserves et maison */
   stock: v => D.reserve(v), addstock: () => D.reserve(), gone() { jouer([['pan', S.id, null]], t('gone')); }, congeler() { jouer([C.congeler(E(), S.id, auj())], t('frozen')); }, decongeler() { jouer([C.decongeler(E(), S.id, auj())], t('thawNote')); },
   aliment: v => D.aliment(v),
-  /** Quantité restante, tous lots confondus. */
-  fixer() { const n = nombre('fq'); if (!(n >= 0 && n < 1e6) || $('fq').value.trim() === '') return mal('bad'); jouer(fixer(E(), S.ali, n, auj(), nouvelId), t('saved')); },
-  pasreste(v) { $('fq').value = Math.max(0, Math.round((nombre('fq') || 0) + +v)); }, plusdutout() { jouer(fixer(E(), S.ali, 0, auj(), nouvelId), t('gone')); },
+  /** Quantité restante, tous lots confondus, et quantité à toujours avoir. */
+  fixer() { const n = nombre('fq'); if (!(n >= 0 && n < 1e6) || $('fq').value.trim() === '') return mal('bad'); const m = $('fmini')?.value.trim() ? nombre('fmini') : 0; if (!(m === 0 || (m >= .01 && m < 1e5))) return mal('bad');
+    jouer([...confirmer(E(), S.ali, n, auj(), nouvelId), ...($('fmini') && m !== (E().mini[S.ali] || 0) ? [['mini', S.ali, m || null], ['skip', cle(S.ali), null]] : [])], t('saved')); },
+  pasreste(v) { $('fq').value = Math.max(0, Math.round((nombre('fq') || 0) + +v)); }, plusdutout() { jouer(confirmer(E(), S.ali, 0, auj(), nouvelId), t('gone')); },
   geltout() { jouer(Object.entries(E().pan).filter(([, p]) => p.i === S.ali && !p.gel).map(([k]) => C.congeler(E(), k, auj())), t('frozen')); }, degeltout() { jouer(Object.entries(E().pan).filter(([, p]) => p.i === S.ali && p.gel).map(([k]) => C.decongeler(E(), k, auj())), t('thawNote')); },
-  savestock() { const n = nombre('fq'), j = nombre('fj'); if (!(n > 0 && n < 1e6 && j >= 0 && j <= 3000)) return mal('bad'); if (S.id) return jouer([['pan', S.id, { ...E().pan[S.id], q: n, exp: plus(auj(), Math.round(j)) }]], t('saved')); jouer([lotDe($('fi').value, n, j, $('fg').checked)], t('saved')); },
+  savestock() { const n = nombre('fq'), j = nombre('fj'); if (!(n > 0 && n < 1e6 && j >= 0 && j <= 3000)) return mal('bad'); if (S.id) return jouer([['pan', S.id, { ...E().pan[S.id], q: n, exp: plus(auj(), Math.round(j)) }], vu(E().pan[S.id].i)], t('saved')); jouer([lotDe($('fi').value, n, j, $('fg').checked), vu($('fi').value)], t('saved')); },
   house: v => D.foyer(v), addhouse: () => D.foyer(), delhouse() { jouer([['foyer', S.id, null]], t('stopFollow')); }, housebought() { jouer([['foyer', S.id, { ...E().foyer[S.id], d: auj() }], ['extra', S.id, null]], t('saved')); }, houselist() { jouer([['extra', S.id, 1], ['skip', cle(S.id), null]], t('saved')); },
   savehouse() { const j = Math.round(nombre('fj')), d = $('fd').value, ops = []; let id = S.id; if (!(j >= 1 && j <= 730) || !estDate(d)) return mal('bad'); if (!id) { const n = $('fn').value.trim(); if (n) { const [i, o] = libre(n, 'maison', j); id = i; ops.push(o); } else id = $('fi').value; if (!id) return mal('itemName'); } jouer([...ops, ['foyer', id, { j, d }]], t('saved')); },
   /* lieu et magasins */
@@ -144,7 +135,7 @@ export const A = {
   addstore: () => D.magasin(), savestore() { const n = $('fs').value.trim(); if (!n) return mal('needStore'); jouer([['mag', `m${nouvelId()}`, { n, a: '', lat: lieu().lat, lon: lieu().lon, pays: lieu().pays, own: 1 }]], t('saved')); },
   /* ticket et code-barres */
   ticket() { $('ftk').value = ''; $('ftk').click(); }, scan: async () => { D.camera(); try { await scanner(s => A.ean(s)); } catch { arreter(); if ($('camtxt')) $('camtxt').textContent = t('noCam'); } }, ean: proteger(async v => { const s = v || $('fe').value.replace(/\D/g, ''); if (!/^\d{8,14}$/.test(s)) return mal('bad'); $('err').textContent = `${t('loading')}…`; const p = await api(`code-barres?ean=${s}`); arreter(); D.produit(p); }),
-  prodstock() { const n = nombre('fq'), j = nombre('fj'), ops = []; let id = $('fi').value; if (!(n > 0 && n < 1e6 && j >= 0 && j <= 3000)) return mal('bad'); if (!id) { const [i, o] = libre(S.p.n); id = i; ops.push(o); } if (G(id)?.rayon === 'maison') return jouer([['foyer', id, { j: E().foyer[id]?.j || G(id).garde, d: auj() }]], t('saved')); jouer([...ops, lotDe(id, n, j, $('fg').checked)], t('saved')); },
+  prodstock() { const n = nombre('fq'), j = nombre('fj'), ops = []; let id = $('fi').value; if (!(n > 0 && n < 1e6 && j >= 0 && j <= 3000)) return mal('bad'); if (!id) { const [i, o] = libre(S.p.n); id = i; ops.push(o); } if (G(id)?.rayon === 'maison') return jouer([['foyer', id, { j: E().foyer[id]?.j || G(id).garde, d: auj() }]], t('saved')); jouer([...ops, lotDe(id, n, j, $('fg').checked), vu(id)], t('saved')); },
   prodlist() { const n = nombre('fq'), ops = []; let id = $('fi').value; if (!(n > 0 && n < 1e5)) return mal('bad'); if (!id) { const [i, o] = libre(S.p.n); id = i; ops.push(o); } jouer([...ops, ['skip', cle(id), null], ['extra', id, (E().extra[id] || 0) + n]], t('saved')); },
   saveticket() {
     const v = nombre('fv'), d = $('fd').value, m = $('fs').value; if (!(v > 0 && v < 1e5) || !estDate(d)) return mal('bad'); const ops = [['hist', $('fr')?.checked ? S.deja.id : nouvelId(), { d, v: Math.round(v * 100) / 100, s: E().mag[m]?.n || S.magasin }]], ranger = $('fa').checked;

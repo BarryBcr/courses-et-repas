@@ -13,6 +13,8 @@ const li = () => LANGS.indexOf(P.lang);
 const apo = s => s.replace(/'/g, '’').replace(/ ([»?!:;])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
 export const t = k => apo(T[k][li()]), nm = a => apo(typeof a === 'string' ? a : a[li()]), erreur = e => (ERR[e?.code] || ERR.autre)[li()];
 export const G = id => ingredient(N.E, id), gn = id => G(id) ? nm(G(id).n) : '?';
+/** « 25 min », « 1 h 30 », « 4 h » : personne ne lit 240 minutes. */
+export const tempsDit = n => n < 90 ? `${n} ${t('min')}` : `${Math.floor(n / 60)} h${n % 60 ? ` ${String(n % 60).padStart(2, '0')}` : ''}`;
 export const eur = (n, rond) => new Intl.NumberFormat(LOC[P.lang], { style: 'currency', currency: 'EUR', maximumFractionDigits: rond ? 0 : 2, minimumFractionDigits: rond ? 0 : 2 }).format(n);
 export const num = n => new Intl.NumberFormat(LOC[P.lang], { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n);
 export const dt = (s, o) => new Intl.DateTimeFormat(LOC[P.lang], o).format(versDate(s)), cap = s => s[0].toUpperCase() + s.slice(1);
@@ -25,7 +27,7 @@ export const rel = d => { const n = ecart(auj(), d); return n === 0 ? t('today')
 export const nombre = id => parseFloat(String($(id)?.value).replace(/\s/g, '').replace(',', '.'));
 export const ic = (n, plein) => `<i class="ph${plein ? '-fill' : ''} ph-${n}" aria-hidden="true"></i>`;
 
-export const photo = (r, c = '') => r.img || !r.own ? `<img class="pic ${c}" src="${esc(r.img || `/img/${r.id}.jpg`)}" alt="" loading="lazy">` : `<span class="pic nopic ${c}">${ic('cooking-pot')}</span>`;
+export const photo = (r, c = '') => r.img || !(r.own || r.sansPhoto) ? `<img class="pic ${c}" src="${esc(r.img || `/img/${r.id}.jpg`)}" alt="" loading="lazy">` : `<span class="pic nopic ${c}">${ic('cooking-pot')}</span>`;
 export const coeur = r => N.E.like[r.id] > 0 ? ` ${ic('heart', 1)}` : '';
 export const logo = m => { const l = m && enseigne(m).logo; return `<span class="logo">${l ? `<img src="/logos/${l}.svg" alt="">` : ic('storefront')}</span>`; };
 export const titre = (h, a, l) => `<div class="top"><h2>${h}</h2>${a ? `<button class="link" data-a="${a}">${l}</button>` : ''}</div>`;

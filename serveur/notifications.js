@@ -3,7 +3,7 @@
  * Ainsi Apple et Google ne voient jamais le contenu, et aucun chiffrement maison n'est nécessaire.
  */
 import { createPrivateKey, sign } from 'node:crypto';
-import { rappels } from '../partage/calcul.js';
+import { rappels, recette } from '../partage/calcul.js';
 import { ingredient } from '../partage/ingredients.js';
 import { chez, ou } from '../partage/maisons.js';
 import { T } from '../public/js/textes.js';
@@ -30,14 +30,14 @@ export function abonner(session, point, langue) {
   sql('INSERT INTO abonnements VALUES(?,?,?) ON CONFLICT(point) DO UPDATE SET session=excluded.session,langue=excluded.langue').run(point, session, ['fr', 'en', 'de'].includes(langue) ? langue : 'fr');
 }
 export const desabonner = s => sql('DELETE FROM abonnements WHERE session=?').run(s);
-const TITRES = { congeler: 'rFreeze', finir: 'rFinish', sortir: 'rThaw', courses: 'rShop', foyer: 'rHouse' };
+const TITRES = { congeler: 'rFreeze', finir: 'rFinish', sortir: 'rThaw', courses: 'rShop', foyer: 'rHouse', reste: 'rThawMeal' };
 /** Rappels de la maison où cette personne se trouve aujourd'hui. Ailleurs que dans une de nos maisons : rien à rappeler. */
 function pour(session) { const E = complet(), g = sql('SELECT compte FROM sessions WHERE jeton=?').get(session)?.compte, m = g && ou(E, g, aujourdhui()); return { E, L: m ? rappels(chez(E, m), aujourdhui()) : [] }; }
 /** Texte des rappels du jour, dans la langue choisie sur le téléphone. */
 export function texte(session) {
   const l = Math.max(0, ['fr', 'en', 'de'].indexOf(sql('SELECT langue FROM abonnements WHERE session=?').get(session)?.langue)), { E, L } = pour(session);
   const nom = id => { const n = ingredient(E, id).n; return Array.isArray(n) ? n[l] : n; };
-  return { texte: L.map(x => `${T[TITRES[x.type]][l]} : ${x.ids ? x.ids.map(nom).join(', ') : `${x.n} ${T.items[l]}`}`).join('\n') || ['Tout va bien, rien à signaler.', 'All good, nothing to report.', 'Alles gut, nichts zu melden.'][l], onglet: L[0]?.type === 'courses' ? 'list' : 'stock' };
+  return { texte: L.map(x => `${T[TITRES[x.type]][l]} : ${x.ids ? x.ids.map(nom).join(', ') : x.plats ? x.plats.map(r => [recette(E, r)?.n].flat()).map(n => n[l] || n[0]).join(', ') : `${x.n} ${T.items[l]}`}`).join('\n') || ['Tout va bien, rien à signaler.', 'All good, nothing to report.', 'Alles gut, nichts zu melden.'][l], onglet: L[0]?.type === 'courses' ? 'list' : 'stock' };
 }
 
 async function pousser(point) {

@@ -5,7 +5,7 @@ import { A, ajouterSemaine, memoRecette, proteger, redessiner } from './actions.
 import { F, noms } from './ecrans.js';
 import { D, S, USAGE, blocPhotos, saisir } from './fenetres.js';
 import { E, N, P, api, auj, faire, maison, nouvelId, sem, synchro } from './noyau.js';
-import { $, ERRZ, bouton, cap, dt, erreur, esc, fenetre, gn, ic, mal, nm, photo, t, toast, dp } from './outils.js';
+import { $, ERRZ, bouton, cap, dt, erreur, esc, fenetre, gn, ic, mal, nm, photo, t, toast, dp, tempsDit } from './outils.js';
 import { convives, etiquette } from './verdicts.js';
 
 /* La conversation vit sur le serveur ; ici, sa dernière copie. ctx = repas à remplir une fois la recette enregistrée. */
@@ -14,7 +14,7 @@ const jour = () => ctx?.slice(0, 10) || auj(), attendre = ms => new Promise(r =>
 const prendre = r => { fil = r.fil; encours = r.encours; N.ia = { ...N.ia, reste: r.reste }; };
 const R = id => C.recette(N.E, id), HEURES = { m: 'm', l: 'l', d: 'd' };
 
-const carte = (r, v) => `<button class="pick ia" data-a="proposer" data-v="${v}"><span>${esc(r.n)}<small>${r.t} ${t('min')}, ${r.i.slice(0, 5).map(x => esc(gn(x[0]))).join(', ')}</small>${etiquette(r, jour())}</span>${ic('plus')}</button>`;
+const carte = (r, v) => `<button class="pick ia" data-a="proposer" data-v="${v}"><span>${esc(r.n)}<small>${tempsDit(r.t)}, ${r.i.slice(0, 5).map(x => esc(gn(x[0]))).join(', ')}</small>${etiquette(r, jour())}</span>${ic('plus')}</button>`;
 function semaine(x, i) {
   const L = x.semaine.map(y => ({ ...y, rec: y.r ? R(y.r) : x.L[y.k] })).filter(y => y.rec); if (!L.length) return ''; let j = '';
   return `<div class="bloc sem">${L.map(y => { const [d, s] = y.v.split('|'), la = E().plan[y.v] && R(E().plan[y.v].r), tete = d === j ? '' : `<h3>${cap(dt(d, { weekday: 'long', day: 'numeric' }))}</h3>`; j = d; return `${tete}<p><small>${t(HEURES[s])}</small><span>${esc(nm(y.rec.n))}${y.r ? '' : ` <em>${t('newOne')}</em>`}${la && la.id !== y.r ? `<small>${t('replaces')} ${esc(nm(la.n))}</small>` : ''}</span></p>`; }).join('')}
@@ -57,9 +57,9 @@ async function photosAuto(L) { for (const [id, q] of L) try { const [trouvee] = 
 export const depuisIA = (r, plus = {}) => ({ n: nm(r.n), s: r.s, t: r.t, p: r.p, h: r.h, i: r.i, ...(r.x?.length ? { x: r.x } : {}), ...plus });
 
 Object.assign(A, {
-  /** Depuis la semaine, une recherche ou le choix d'un repas : ce qui était tapé devient la demande. */
-  async ia() {
-    const souhait = ($('fr1')?.value || (P.tab === 'week' ? F.q : '') || '').trim(); ctx = $('dlg').open ? S.ctx : undefined; saisir({ souhait }); D.ia();
+  /** Depuis la semaine, une recherche ou le choix d'un repas : ce qui était tapé devient la demande. `demande` = question déjà écrite, posée depuis une étape de cuisine. */
+  async ia(_, demande) {
+    const souhait = demande || ($('fr1')?.value || (P.tab === 'week' ? F.q : '') || '').trim(); ctx = $('dlg').open ? S.ctx : undefined; saisir({ souhait }); D.ia();
     if (!lu && N.ia?.branche) try { prendre(await api('ia')); lu = true; if (ouverte()) D.ia(); if (encours) suivre(); } catch { /* sans réseau, la conversation commence vide */ }
   },
   iaenvoyer: proteger(() => dire($('fia').value.trim())),
