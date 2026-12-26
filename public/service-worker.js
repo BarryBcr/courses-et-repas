@@ -3,7 +3,7 @@
  * Pages et code : réseau d'abord, copie gardée si le réseau manque. Images et polices : copie d'abord.
  * L'API n'est jamais mise en cache : l'état vit dans noyau.js. Changer VERSION efface les anciennes copies.
  */
-const VERSION = 'courses-20261226123415';
+const VERSION = 'courses-20261226130104';
 const COQUE = ['/', '/style.css', '/icones.css', '/manifeste.webmanifest', '/icones/icone.svg', '/polices/onest-latin-wght-normal.woff2', '/polices/phosphor.woff2', '/polices/phosphor-fill.woff2',
   ...['app', 'actions', 'capteurs', 'comptes', 'convives', 'foyers', 'journal', 'verdicts', 'ecrans', 'fenetres', 'noyau', 'outils', 'photos-produits', 'textes', 'theme', 'idees', 'comparaison'].map(f => `/js/${f}.js`), ...['calcul', 'dates', 'enseignes', 'gouts', 'ingredients', 'maisons', 'recettes', 'regimes', 'synchro'].map(f => `/partage/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(COQUE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

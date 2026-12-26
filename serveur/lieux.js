@@ -15,7 +15,7 @@ async function appel(chemin, p) {
 export async function chercher(q) {
   q = String(q || '').trim().slice(0, 100); if (q.length < 2) return [];
   const vus = new Set, L = (await appel('search', { q, countrycodes: 'fr,de', limit: '8' })).map(lieu).filter(l => l.n && ['FR', 'DE'].includes(l.pays));
-  return L.filter(l => { const k = `${l.n}|${l.lat.toFixed(2)}|${l.lon.toFixed(2)}`; return !vus.has(k) && vus.add(k); });
+  return L.filter(l => { const k = `${l.n}|${l.detail}`; /* deux lignes au même texte ne se distinguent pas : la première suffit */ return !vus.has(k) && vus.add(k); });
 }
 /** Position arrondie à environ 100 m avant de quitter le serveur : inutile de donner l'adresse exacte à un tiers. */
 export async function nommer(lat, lon) { const r = await appel('reverse', { lat: lat.toFixed(3), lon: lon.toFixed(3), zoom: '16' }); if (r.error) throw new Erreur(404, 'hors_zone'); const l = lieu(r); if (!['FR', 'DE'].includes(l.pays)) throw new Erreur(404, 'hors_zone'); return { ...l, lat, lon }; }

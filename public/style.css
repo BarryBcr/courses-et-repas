@@ -111,3 +111,4 @@ input[type=file]{padding:9px 12px}input::file-selector-button{border:0;border-ra
 .cmp{margin-top:12px}.cmp .next{padding:4px 0}.cmp .best{color:var(--ok);font-weight:600}.cmp .btns{margin-top:8px}.cmpv{display:flex;align-items:center;gap:12px}.w{color:var(--warn)}
 .cmp .btn.alt{background:var(--bg)}
 img.absente{visibility:hidden}img.pic.absente{visibility:visible;content:url("/icones/vide.svg");background:var(--soft)}
+.link.auto{min-height:44px}

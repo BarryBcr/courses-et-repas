@@ -35,6 +35,8 @@ Object.assign(D, {
 });
 const lancer = id => { const m = miens().find(x => x.id === id), L = m ? aDemander(m) : []; if (L.length) chercherPrix(L, false, id); else D.comparer(1); };
 Object.assign(A, {
+  versrepas() { A.tab('week'); },
+  magauto() { F.mag = 'auto'; A.tab('stores'); },
   async comparer() { D.comparer(); if (lieu() && !F.autour) { await chargerMagasins(); if (S.compare) D.comparer(1); } },
   cmpprix: lancer,
   cmpici(v) { P.mag[maison()] = v; garderPref(); jouer([], ''); toast(`${t('cmpMain')} : ${miens().find(m => m.id === v)?.n || ''}`); },

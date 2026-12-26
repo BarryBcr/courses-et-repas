@@ -7,7 +7,7 @@ import { $, ERRZ, bouton, champ, choix, dt, erreur, esc, fenetre, t, toast } fro
 /* Le jeton est après le # : le navigateur ne l'envoie jamais au serveur ni dans un journal. On l'efface de l'adresse aussitôt lu. */
 let jeton = new URLSearchParams(location.hash.slice(1)).get('i'), mode; if (jeton) history.replaceState(null, '', '/');
 const mdp = (l, id, neuf) => `<label class="fld">${l}<input id="${id}" type="password" autocomplete="${neuf ? 'new' : 'current'}-password" autocapitalize="none" spellcheck="false" maxlength="200" required></label>`;
-function formulaire(corps, note, err = '') { $('login').innerHTML = `<form id="lf"><img src="/icones/icone.svg" width="72" height="72" alt=""><h1>${t('appName')}</h1><p>${note}</p>${corps}<p class="err" id="lerr" role="alert">${esc(err)}</p><button class="btn">${t('enter')}</button></form>`; }
+function formulaire(corps, note, err = '') { $('login').innerHTML = `<form id="lf"><img src="/icones/icone.svg" width="72" height="72" alt=""><h1>${t('appName')}</h1><p>${note}</p>${corps}<p class="err" id="lerr" role="alert">${esc(err)}</p><button class="btn">${t(mode === 'connexion' ? 'enter' : 'createAcc')}</button></form>`; }
 const prenom = (v = '') => `<label class="fld">${t('firstName')}<input id="ln" autocomplete="username" maxlength="30" value="${esc(v)}" ${v ? 'readonly' : ''} required></label>`;
 export async function connexion() {
   $('app').hidden = true; $('login').hidden = false; let err = ''; mode = 'connexion'; formulaire(prenom() + mdp(t('password'), 'lp'), t('loginAsk'));
