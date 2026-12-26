@@ -4,7 +4,7 @@
  * Tout est gardé dans le téléphone : l'app s'ouvre et s'utilise sans réseau, les différences partent au retour du réseau.
  */
 /* Remplacée à chaque mise en ligne, comme dans service-worker.js. */
-export const VERSION = 'courses-20261226184458';
+export const VERSION = 'courses-20261226200139';
 import { etatVide, seanceSemaine, seanceTout } from '/partage/calcul.js';
 import { iso, jourSemaine, lundi, plus } from '/partage/dates.js';
 import { chez, ou, ranger } from '/partage/maisons.js';

@@ -16,6 +16,7 @@ import './reserves.js';
 import './cuisine.js';
 import './variantes.js';
 import './planning.js';
+import './suivi.js';
 import './glisser.js';
 import './balayer.js';
 import './manquants.js';

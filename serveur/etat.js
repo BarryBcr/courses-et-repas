@@ -1,8 +1,10 @@
 /** État partagé : lecture depuis une révision, écriture par lots, diffusion en direct aux téléphones ouverts. */
 import { EventEmitter } from 'node:events';
-import { consommerPasses, etatVide } from '../partage/calcul.js';
+import { etatVide } from '../partage/calcul.js';
+import { recettesSeparees } from '../partage/anciens.js';
 import { iso, plus } from '../partage/dates.js';
 import { chez, migrer, ranger } from '../partage/maisons.js';
+import { suivre } from '../partage/suivi.js';
 import { sql, transaction } from './base.js';
 import { Erreur } from './http.js';
 import { operation } from './valider.js';
@@ -29,9 +31,9 @@ export function ecrire(ops, sur = false) {
   direct.emit('rev', rev); return rev;
 }
 export const depuis = rev => { const r = Number.isSafeInteger(rev) && rev >= 0 ? rev : 0; return { rev: revision(), ops: sql('SELECT col,cle,val FROM kv WHERE rev>?').all(r).map(l => [l.col, l.cle, l.val === null ? null : JSON.parse(l.val)]) }; };
-/** Retire des réserves de chaque maison les repas des jours passés. Appelé à chaque lecture et chaque minute : sans effet la deuxième fois. */
-export function entretenir() { const E = complet(), ops = Object.keys(E.maisons).flatMap(m => ranger(m, consommerPasses(chez(E, m), aujourdhui()))); if (ops.length) ecrire(ops, true); }
+/** Met les réserves de chaque maison d'accord avec les repas cuisinés ou non (suivi.js). Appelé à chaque lecture, après chaque écriture et chaque minute : sans effet la deuxième fois. */
+export function entretenir() { const E = complet(), ops = Object.keys(E.maisons).flatMap(m => ranger(m, suivre(chez(E, m), aujourdhui()))); if (ops.length) ecrire(ops, true); }
 /** Les présences vieilles de deux mois ne servent plus à aucun calcul. */
 export function oublierPresences() { const limite = plus(aujourdhui(), -60), ops = Object.keys(complet().presence).filter(k => k.split('|')[1] < limite).map(k => ['presence', k, null]); if (ops.length) ecrire(ops, true); }
-/** Au démarrage : passe une base d'avant les maisons au format actuel. Sans effet ensuite. */
-export function mettreAJour() { const ops = migrer(complet()); if (ops.length) { ecrire(ops, true); console.log(JSON.stringify({ evt: 'migration_maisons', ops: ops.length })); } }
+/** Au démarrage : passe une base d'avant les maisons au format actuel, et les recettes à un article par produit. Sans effet ensuite. */
+export function mettreAJour() { const E = complet(), ops = [...migrer(E), ...recettesSeparees(E)]; if (ops.length) { ecrire(ops, true); console.log(JSON.stringify({ evt: 'migration', ops: ops.length })); } }

@@ -3,6 +3,7 @@
 @font-face{font-family:PhosphorPlein;src:url(polices/phosphor-fill.woff2) format('woff2');font-display:block}
 .ph,.ph-fill{font-family:Phosphor;font-style:normal;font-weight:400;speak:never;-webkit-font-smoothing:antialiased}.ph-fill{font-family:PhosphorPlein}
 .ph.ph-arrow-bend-down-right::before{content:'\e01a'}.ph-fill.ph-arrow-bend-down-right::before{content:'\e01a'}
+.ph.ph-arrow-right::before{content:'\e06c'}.ph-fill.ph-arrow-right::before{content:'\e06c'}
 .ph.ph-arrows-clockwise::before{content:'\e094'}.ph-fill.ph-arrows-clockwise::before{content:'\e094'}
 .ph.ph-arrows-left-right::before{content:'\e0a0'}.ph-fill.ph-arrows-left-right::before{content:'\e0a0'}
 .ph.ph-article::before{content:'\e0a8'}.ph-fill.ph-article::before{content:'\e0a8'}
@@ -46,6 +47,7 @@
 .ph.ph-key::before{content:'\e2d6'}.ph-fill.ph-key::before{content:'\e2d6'}
 .ph.ph-lightbulb::before{content:'\e2dc'}.ph-fill.ph-lightbulb::before{content:'\e2dc'}
 .ph.ph-list::before{content:'\e2f0'}.ph-fill.ph-list::before{content:'\e2f0'}
+.ph.ph-lock-simple::before{content:'\e308'}.ph-fill.ph-lock-simple::before{content:'\e308'}
 .ph.ph-magic-wand::before{content:'\e6b6'}.ph-fill.ph-magic-wand::before{content:'\e6b6'}
 .ph.ph-magnifying-glass::before{content:'\e30c'}.ph-fill.ph-magnifying-glass::before{content:'\e30c'}
 .ph.ph-map-pin::before{content:'\e316'}.ph-fill.ph-map-pin::before{content:'\e316'}
@@ -77,6 +79,7 @@
 .ph.ph-thumbs-up::before{content:'\e48e'}.ph-fill.ph-thumbs-up::before{content:'\e48e'}
 .ph.ph-ticket::before{content:'\e490'}.ph-fill.ph-ticket::before{content:'\e490'}
 .ph.ph-translate::before{content:'\e4a2'}.ph-fill.ph-translate::before{content:'\e4a2'}
+.ph.ph-triangle::before{content:'\e4b0'}.ph-fill.ph-triangle::before{content:'\e4b0'}
 .ph.ph-unite::before{content:'\e87e'}.ph-fill.ph-unite::before{content:'\e87e'}
 .ph.ph-user-plus::before{content:'\e4d0'}.ph-fill.ph-user-plus::before{content:'\e4d0'}
 .ph.ph-users::before{content:'\e4d6'}.ph-fill.ph-users::before{content:'\e4d6'}

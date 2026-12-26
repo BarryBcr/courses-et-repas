@@ -21,7 +21,7 @@ export const COL = {
   equip: [new RegExp(`^[\\w-]{1,20}~(${MATERIEL.join('|')})$`), v => [1, 2].includes(v) ? v : non()],
   rythme: [/^[\w-]{1,20}~((20\d\d-\d\d-\d\d|[0-6])\|[mlgcd]|presse|normal|garde|long|heure_[ld])$/, (v, k) => k.includes('~heure_') ? Number.isInteger(nb(v, ...HEURES[k.split('~')[1]])) ? v : non() : /\|/.test(k) ? [1, 2, 3].includes(v) ? v : non() : Number.isInteger(nb(v, k.endsWith('garde') ? 0 : 5, k.endsWith('garde') ? 7 : k.endsWith('long') ? 600 : 240)) ? v : non()],
   fixe: [cles.chez, v => ({ q: nb(v.q, .01, 1e5), ...opt(v, 'd', jour) })], jete: [cles.chez, v => ({ d: jour(v.d), i: id(v.i), q: nb(v.q, .01, 1e6), ...opt(v, 'v', x => nb(x, 0, 1e4)) })],
-  mini: [cles.chez, v => nb(v, .01, 1e5)], cuit: [cles.planning, id], verif: [cles.chez, v => ({ d: jour(v.d), ...opt(v, 'q', x => nb(x, 0, 1e6)) })],
+  mini: [cles.chez, v => nb(v, .01, 1e5)], cuit: [cles.planning, id], fait: [cles.planning, v => ({ r: id(v.r), e: [1, 2, 3].includes(v.e) ? v.e : non() })], verif: [cles.chez, v => ({ d: jour(v.d), ...opt(v, 'q', x => nb(x, 0, 1e6)) })],
   pan: [cles.chez, v => ({ i: id(v.i), q: nb(v.q, 0, 1e6), exp: jour(v.exp), ...opt(v, 'de', jour), ...opt(v, 'gel', un) })],
   hist: [cles.id, v => ({ d: jour(v.d), v: nb(v.v, 0, 1e5), s: txt(v.s, 60, 1), ...opt(v, 'm', id) })],
   recs: [cles.id, v => ({ ...(v.de === undefined ? {} : { de: RECETTES.some(r => r.id === v.de) ? v.de : non() }), ...(v.de && v.n === undefined ? {} : { n: txt(v.n, 90) }), s: ['', 'm', 'ld', 'mld'].includes(v.s) ? v.s : non(), p: nb(v.p, 1, 20), t: nb(v.t, 1, 600), ...(v.de && v.h === undefined ? {} : { h: txt(v.h ?? '', 5000, 1) }),
@@ -48,7 +48,7 @@ export function operation(op) {
   const [c, k, v] = op, [cle, f] = COL[c];
   if (typeof k !== 'string' || !cle.test(k) || INTERNE.test(k)) non();
   if (v === null) return [c, k, null];
-  if (['plan', 'pan', 'hist', 'recs', 'ings', 'mag', 'prix', 'manque', 'foyer', 'choix', 'maisons', 'gens', 'situations', 'regime', 'avis'].includes(c) && (typeof v !== 'object' || Array.isArray(v))) non();
+  if (['plan', 'fait', 'pan', 'hist', 'recs', 'ings', 'mag', 'prix', 'manque', 'foyer', 'choix', 'maisons', 'gens', 'situations', 'regime', 'avis'].includes(c) && (typeof v !== 'object' || Array.isArray(v))) non();
   if (c === 'ings' && Object.hasOwn(ING, k)) non();
   return [c, k, f(v, k)];
 }

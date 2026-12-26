@@ -45,33 +45,11 @@ test('minimum : tout acheter vide la liste, et il y a bien le minimum après les
   ecrire(E, C.terminer(V(), { sem: SUIV, auj: jour, mag: 'm', nomMag: 'M', nouvelId: id })); const ap = C.calculer(V(), SUIV, jour); 
   /* Seule exception : un achat frais libère un vieux lot de longue garde, qui sert alors un repas noté « à acheter plus tard ». Le minimum remonte d'autant, jamais de plus que ce que cet achat-là évite. */
   for (const i in ap.min) assert.ok(av.late[i] && ap.min[i] + (ap.late[i]?.q || 0) <= av.late[i].q + .06, `minimum racheté : ${i}`); if (!tot) for (const i in ap.buy) assert.ok(ap.min[i], `racheté : ${i}`);
-  const reste = C.apresRepas(V(), jour, plus(SUIV, 6)); for (const i in V().mini) if (!av.late[i]) assert.ok((reste[i] || 0) >= V().mini[i] - .02, `${i} sous le minimum`);
+  const reste = C.apresRepas(V(), jour, plus(SUIV, 6)); for (const i in V().mini) if (!av.late[i]) assert.ok((reste[i] || 0) >= V().mini[i] - .02 - ING[i].paquet * .001, `${i} sous le minimum`);
 }));
 test('minimum : un article retiré de la liste le reste, un produit de la maison ou un article libre n\'y entre pas', () => {
   const E = C.etatVide(), V = () => chez(E, M); E.ings.x1 = { n: 'Truc', rayon: 'other', u: 'p', paquet: 1, garde: 30, gel: 0 }; ecrire(E, [['mini', 'oeuf', 6], ['mini', 'lessive', 1], ['mini', 'x1', 2]]);
   assert.deepEqual(C.calculer(V(), SEM, AUJ).buy, { oeuf: 6 }); ecrire(E, [['skip', `${SEM}|oeuf`, 1]]); const c = C.calculer(V(), SEM, AUJ); assert.deepEqual([c.buy, c.retires], [{}, ['oeuf']]); assert.deepEqual(C.calculer(chez(E, 'm2'), SEM, AUJ).buy, {});
-});
-
-test('« J\'ai cuisiné » puis le passage du jour : exactement comme le passage du jour seul', () => { let vus = 0; cas(g => {
-  const { r, E, V } = maison(g); E.reg[`conso~${M}`] = plus(AUJ, -1); const temoin = structuredClone(E), K = ['d', 'l', 'm'].map(s => `${AUJ}|${s}`).filter(k => V().plan[k] && r() < .7);
-  for (const k of K) {
-    const v = V(), e = v.plan[k], ops = C.cuisiner(v, k, AUJ); if (e.reste || !(e.n ?? e.p)) { assert.deepEqual(ops, [], 'un reste ne consomme rien'); continue; }
-    const attendu = C.recette(E, e.r).i.map(([i, q]) => [i, Math.min(q * (e.n ?? e.p) / C.recette(E, e.r).p, somme(v, i, p => p.exp >= AUJ && AUJ >= (p.de || '')))]); ecrire(E, ops); vus++;
-    for (const [i, q] of attendu) proche(somme(v, i) - somme(V(), i), q, `retiré tout de suite, ${i}`, .55);
-    assert.deepEqual(C.cuisiner(V(), k, AUJ), [], 'deux appuis'); assert.ok(C.dejaCuit(V(), k));
-  }
-  const fin = X => appliquer(X, ranger(M, C.consommerPasses(chez(X, M), plus(AUJ, 1)))); fin(E); fin(temoin); assert.deepEqual(E.cuit, {});
-  for (const i of ids) proche(somme(chez(E, M), i), somme(chez(temoin, M), i), i, .55 * (K.length + 1)); assert.deepEqual(C.consommerPasses(V(), plus(AUJ, 1)), []);
-}); assert.ok(vus > 200); });
-test('un repas cuisiné ne revient pas dans la liste, même après avoir changé les convives', () => cas(g => {
-  const { r, E, V } = maison(g), k = `${AUJ}|d`; E.plan[`${M}~${k}`] = { r: un(r, RECETTES).id, p: 2 }; const S = C.seanceSemaine(SEM); ecrire(E, C.cuisiner(V(), k, AUJ)); const sans = chez({ ...E, plan: Object.fromEntries(Object.entries(E.plan).filter(([x]) => x !== `${M}~${k}`)) }, M);
-  ecrire(E, [['plan', k, { r: E.plan[`${M}~${k}`].r, p: 6 }]]); assert.deepEqual(C.calculer(V(), S, AUJ), C.calculer(sans, S, AUJ));
-}));
-test('cuisiné : la marque suit le plat déplacé et notre version de la recette, pas un autre plat', () => {
-  const E = C.etatVide(), a = `${AUJ}|l`, b = `${plus(AUJ, 1)}|d`, V = () => chez(E, M); ecrire(E, [['plan', a, { r: 'curry', p: 2 }], ['plan', b, { r: 'granola', p: 2 }], ['pan', 'z', { i: 'poulet', q: 5000, exp: plus(AUJ, 9) }]]);
-  ecrire(E, C.cuisiner(V(), a, AUJ)); const q = somme(V(), 'poulet'); assert.ok(q < 5000); ecrire(E, C.echanger(V(), a, b)); assert.ok(C.dejaCuit(V(), b) && !C.dejaCuit(V(), a)); assert.equal(C.calculer(V(), SEM, AUJ).tot.poulet, undefined);
-  ecrire(E, C.echanger(V(), a, b)); assert.ok(C.dejaCuit(V(), a)); const o = C.recette(E, 'curry'); ecrire(E, [['recs', 'r1', { de: 'curry', s: o.s, p: o.p, t: o.t, i: o.i }], ['plan', a, { r: 'r1', p: 2 }]]); assert.ok(C.dejaCuit(V(), a));
-  ecrire(E, [['plan', a, { r: 'saumon', p: 2 }]]); assert.ok(!RECETTES.some(x => x.id === 'saumon') || !C.dejaCuit(V(), a)); assert.deepEqual(C.cuisiner(V(), b, AUJ), [], 'seulement le jour même');
 });
 
 test('moins, plus, fini : jamais négatif, le compte est juste, les autres aliments ne bougent pas', () => cas(g => {

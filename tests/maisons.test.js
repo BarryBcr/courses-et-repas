@@ -4,6 +4,7 @@ import test from 'node:test';
 import * as C from '../partage/calcul.js';
 import { plus } from '../partage/dates.js';
 import { ING } from '../partage/ingredients.js';
+import { suivre } from '../partage/suivi.js';
 import * as M from '../partage/maisons.js';
 import { RECETTES } from '../partage/recettes.js';
 import { appliquer } from '../partage/synchro.js';
@@ -31,7 +32,7 @@ test('besoins d\'une maison = somme sur ses repas des portions des présents', (
 test('agir dans une maison ne change rien aux autres', () => cas(g => {
   const { r, E } = monde(g), m = un(r, MA), V = M.chez(E, m), S = plus(J, 7), { buy } = C.calculer(V, S, J), photo = x => { const v = M.chez(E, x); return JSON.stringify([M.PROPRES.map(c => v[c]), v.reg]); }, avant = MA.filter(x => x !== m).map(photo);
   for (const i in buy) appliquer(E, M.ranger(m, [['cart', `${S}|${i}`, 1]])); let n = 0;
-  appliquer(E, M.ranger(m, C.terminer(M.chez(E, m), { sem: S, auj: J, mag: 'x', nomMag: 'X', nouvelId: () => `n${n++}` }))); appliquer(E, M.ranger(m, C.consommerPasses(M.chez(E, m), plus(J, 3))));
+  appliquer(E, M.ranger(m, C.terminer(M.chez(E, m), { sem: S, auj: J, mag: 'x', nomMag: 'X', nouvelId: () => `n${n++}` }))); appliquer(E, M.ranger(m, suivre(M.chez(E, m), plus(J, 3))));
   assert.deepEqual(MA.filter(x => x !== m).map(photo), avant); assert.ok(Object.values(E.hist).every(h => h.m === m)); assert.ok(E.reg[`conso~${m}`] && !E.reg.conso);
 }));
 test('un séjour place les gens où on l\'a dit, et seulement ces jours-là', () => cas(g => {

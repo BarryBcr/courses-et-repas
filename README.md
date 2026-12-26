@@ -2,7 +2,7 @@
 
 Repas, liste de courses, réserves et budget d'une maison, à plusieurs, en France et en Allemagne. Application web pour téléphone, en français, anglais et allemand, à héberger soi-même.
 
-- **Semaine** : repas planifiés selon les goûts, les réserves et ce que chacun évite.
+- **Semaine** : repas planifiés selon les goûts, les réserves et ce que chacun évite. Chaque repas se marque cuisiné, pas cuisiné ou validé, et « Réajuster la semaine » repart de ce qu’il y a à la maison.
 - **Liste** : quantités calculées pour les personnes présentes, répartie entre plusieurs magasins, comparaison des prix, budget du mois.
 - **Maisons** : chacun a son compte, dit où il est, invite des gens pour quelques jours.
 - **Recettes du monde** : TheMealDB copié sur votre serveur, plus des plats irakiens, ouest-africains et français écrits ici ; conseils selon le reste de la semaine ; glisser un repas sur un autre les échange.

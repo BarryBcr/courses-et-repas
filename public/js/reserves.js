@@ -1,7 +1,8 @@
 /**
  * L'écran Réserves : ce qu'il faut manger vite, ce qui se termine, puis le reste là où on le range. Chaque ligne se corrige sans ouvrir de fiche.
- * S'y ajoutent « J'ai cuisiné » (ici et dans la fiche d'un repas) et la vérification de la semaine. Les règles sont dans partage/reserves.js et partage/calcul.js.
+ * S'y ajoutent « J'ai cuisiné » (voir suivi.js) et la vérification de la semaine. Les règles sont dans partage/reserves.js et partage/calcul.js.
  */
+import { aPreciser, preciser } from '/partage/anciens.js';
 import * as C from '/partage/calcul.js';
 import { menager, trouverArticle } from '/partage/articles.js';
 import { ecart, plus } from '/partage/dates.js';
@@ -9,9 +10,10 @@ import { ING } from '/partage/ingredients.js';
 import { QUESTIONS, aVerifier, confirmer, doser, douteux, jeter, ranges, saut } from '/partage/reserves.js';
 import { tarif } from '/partage/cout.js';
 import { TOUS } from '/partage/restes.js';
+import { etatDe } from '/partage/suivi.js';
 import { A, jouer, libre, redessiner } from './actions.js';
 import { F, V, calc } from './ecrans.js';
-import { D, S, blocs, saisir } from './fenetres.js';
+import { D, S, saisir } from './fenetres.js';
 import { E, N, auj, faire, faireBrut, nouvelId } from './noyau.js';
 import { $, DEC, ERRZ, G, bouton, champ, cherche, courant, dp, esc, fenetre, gn, ic, jm, mal, nm, nombre, plat, q, t, titre, unite, vide } from './outils.js';
 
@@ -27,16 +29,18 @@ function ligne(x, { cuisine, buy = {} } = {}) {
 const bloc = (nom, L, o) => L.length ? `<section>${titre(nom)}${L.map(x => ligne(x, o)).join('')}</section>` : '';
 
 /* ---------- repas du jour ---------- */
-const repasDuJour = () => TOUS.map(s => `${auj()}|${s}`).filter(k => aCuisiner(k));
+const repasDuJour = () => TOUS.map(s => `${auj()}|${s}`).filter(k => aCuisiner(k) || C.dejaCuit(E(), k));
 /** Un reste, ou un repas où personne ne mange, ne se cuisine pas. */
 function aCuisiner(k) { const e = E().plan[k]; return !!e && k.slice(0, 10) === auj() && !e.reste && (e.n ?? e.p) > 0 && !!C.recette(N.E, e.r); }
-const menu = () => { const L = repasDuJour(); return L.length ? `<section>${titre(t('pvMenu'))}${L.map(k => `<div class="line"><span><b>${esc(nm(C.recette(N.E, E().plan[k].r).n))}</b><br><small>${t(k.slice(11))}</small></span>${C.dejaCuit(E(), k) ? `<small class="best">${ic('check')} ${t('pvDoneShort')}</small>` : `<button class="mbtn" data-a="jaicuisine" data-v="${k}">${ic('cooking-pot')}<span>${t('pvCooked')}</span></button>`}</div>`).join('')}</section>` : ''; };
-blocs.cuit = k => !aCuisiner(k) ? '' : C.dejaCuit(E(), k) ? `<p class="hint">${ic('check')} ${t('pvDone')}</p>` : `<div class="btns">${bouton('jaicuisine', t('pvCooked'), { i: 'cooking-pot', v: k })}</div>`;
+const menu = () => { const L = repasDuJour(); return L.length ? `<section>${titre(t('pvMenu'))}${L.map(k => `<div class="line"><span><b>${esc(nm(C.recette(N.E, E().plan[k].r).n))}</b><br><small>${t(k.slice(11))}</small></span>${etatDe(E(), k) === 'cuit' ? `<small class="best">${ic('check')} ${t('pvDoneShort')}</small>` : `<button class="mbtn" data-a="etat" data-v="1|${k}">${ic('cooking-pot')}<span>${t('pvCooked')}</span></button>`}</div>`).join('')}</section>` : ''; };
 
 /* ---------- écran ---------- */
+/** Un vieux pot « Cumin et paprika » : on demande une fois ce que c'est. Montré aussi à l'accueil, car la liste rachète les deux tant qu'on n'a pas répondu. */
+V.vieuxPots = () => aPreciser(E()).map(x => `<button class="line rap" data-a="preciser" data-v="${x.i}">${ic('jar')}<span><b>${t('whichOne')}</b><small>${esc(gn(x.i))}, ${q(x.q, G(x.i).u)}</small></span>${ic('caret-right')}</button>`).join('');
+D.preciser = i => { const x = aPreciser(E()).find(y => y.i === i); if (!x) return; saisir({ pot: i }); const b = (v, n) => `<button class="line" data-a="potest" data-v="${v}"><b>${esc(n)}</b>${ic('caret-right')}</button>`; fenetre(t('whichOne'), `<p class="hint">${t('whichNote').replace('{x}', `${esc(gn(i))}, ${q(x.q, G(i).u)}`)}</p>${x.choix.map(c => b(c, gn(c))).join('')}${b(x.choix.join(' '), t('bothOnes'))}${b('', t('noneLeft'))}`); };
 V.reserves = () => {
   const L = douteux(E(), auj(), horizon()), rappel = aVerifier(E(), auj(), L);
-  return `${rappel ? `<button class="line rap" data-a="verifier">${ic('clock-countdown')}<span><b>${t('pvCheck')}</b><small>${t('pvCheckNote')}</small></span>${ic('caret-right')}</button>` : ''}
+  return `${V.vieuxPots()}${rappel ? `<button class="line rap" data-a="verifier">${ic('clock-countdown')}<span><b>${t('pvCheck')}</b><small>${t('pvCheckNote')}</small></span>${ic('caret-right')}</button>` : ''}
   <div class="esp">${cherche('pvFind', F.q)}</div><div class="btns">${bouton('scan', t('scanCode'), { i: 'barcode', alt: 1 })}</div><div id="res">${V.resReserves()}</div>
   <div class="btns">${bouton('addstock', t('addStock'), { i: 'plus', alt: 1 })}${rappel ? '' : bouton('verifier', t('pvCheck'), { i: 'check', alt: 1 })}</div><p class="hint">${t('stockNote')}</p>`;
 };
@@ -79,7 +83,7 @@ Object.assign(A, {
     const s = F.q.replace(/\s+/g, ' ').trim(); if (!s) return; viderRecherche(); const maison = menager(s), [i, o] = maison ? libre(s, 'maison', 45) : libre(s);
     jouer([o, maison ? ['foyer', i, { j: 45, d: auj() }] : ['pan', nouvelId(), { i, q: 1, exp: plus(auj(), 30) }]], `${t('added')}${dp()}${s}${maison ? `, ${t('homeAisle')}` : ''}`);
   },
-  jaicuisine(k) { const ops = C.cuisiner(E(), k, auj()); if (ops.length) jouer(ops, t('pvOut')); else redessiner(true); },
+  preciser: i => D.preciser(i), potest(v) { jouer(preciser(E(), S.pot, v ? v.split(' ') : [], nouvelId), t('saved')); },
   verifier() { saisir({ douteux: douteux(E(), auj(), horizon()).slice(0, QUESTIONS), rep: {} }); D.verifier(); },
   verifoui(i) { const x = S.douteux.find(y => y.i === i); S.rep[i] = { n: x.q, inverse: faire([['verif', i, { d: auj(), q: x.q }]]) }; redessiner(true); D.verifier(1); },
   verifnon: i => repondre(i, 0), verifcorr(i) { S.corrige = i; D.verifier(1); $('fvq')?.focus(); },

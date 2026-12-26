@@ -7,11 +7,19 @@ import { ecart, plus } from './dates.js';
 
 /** Tous les moments, dans l'ordre de la journée : matin, midi, goûter, cuisine à l'avance, soir. MOMENTS (calcul.js) = les trois qui se remplissent tout seuls. */
 export const TOUS = ['m', 'l', 'g', 'c', 'd'], EN_PLUS = ['g', 'c'];
+/* Notre version d'une recette et l'originale sont le même plat. */
+export const souche = (E, id) => (Object.hasOwn(E.recs, id) && E.recs[id].de) || id;
 const rang = k => k.slice(0, 10) + TOUS.indexOf(k.slice(11));
 export const avant = (a, b) => rang(a) < rang(b);
 export const parOrdre = (a, b) => avant(a, b) ? -1 : avant(b, a) ? 1 : 0;
-/** Le plat dont ce repas est le reste, ou null si le lien ne tient pas (plat effacé, ou prévu après) : le repas se cuisine alors normalement. */
-export function source(plan, k) { const e = plan[k], o = e?.de && Object.hasOwn(plan, e.de) ? plan[e.de] : null; return o && !(o.de && source(plan, e.de)) && avant(e.de, k) ? e.de : null; }
+/**
+ * Le plat dont ce repas est le reste, ou null si le lien ne tient pas (plat effacé, ou prévu après) : le repas se cuisine alors normalement.
+ * Plat finalement pas cuisiné (`non`, posé par chez()) : son premier reste se cuisine à sa place et les suivants viennent de lui. Rien n'est réécrit, donc dire « si, cuisiné » remet tout comme avant.
+ */
+export function source(plan, k) {
+  const e = plan[k], o = e?.de && Object.hasOwn(plan, e.de) ? plan[e.de] : null; if (!o || (o.de && source(plan, e.de)) || !avant(e.de, k)) return null;
+  if (!o.non) return e.de; if (e.non) return null; const un = Object.keys(plan).filter(x => plan[x].de === e.de && !plan[x].non && avant(e.de, x)).sort(parOrdre)[0]; return un === k ? null : un;
+}
 export const restesDe = (plan, k) => Object.keys(plan).filter(x => plan[x].de === k && source(plan, x) === k).sort(parOrdre);
 /** Ce plat convient-il à ce moment ? Goûter : petit-déjeuner ou dessert. Cuisine à l'avance : un vrai repas. */
 export const convient = (r, s) => s === 'g' ? !r.s || r.s.includes('m') : s === 'c' ? r.s.includes('l') || r.s.includes('d') : r.s.includes(s);
@@ -23,7 +31,9 @@ export const tropVieux = (k, de, garde) => ecart(de.slice(0, 10), k.slice(0, 10)
  * Personne ne mange pendant « cuisine à l'avance » : sans restes, rien n'est à cuisiner.
  */
 export function resoudre(plan) {
-  const P = { ...plan }, L = Object.keys(P).filter(k => P[k].de); for (const k of L) { const de = source(plan, k); if (de) P[k] = { ...P[k], r: plan[de].r, reste: 1, n: 0 }; else { const { de: x, gel, ...e } = P[k]; P[k] = e; } }
+  const P = { ...plan }, L = Object.keys(P).filter(k => P[k].de); for (const k of L) { const de = source(plan, k); if (de) P[k] = { ...P[k], de, r: plan[de].r, reste: 1, n: 0 }; else { const { de: x, gel, ...e } = P[k]; P[k] = e; } }
+  /* Pas cuisiné : le repas reste écrit, mais ne demande plus rien. Un reste pas mangé garde son lien : le plat, lui, a bien été cuisiné. */
+  for (const k in P) if (P[k].non) P[k] = { ...P[k], n: 0 };
   for (const k of L) if (P[k].reste) { const o = P[P[k].de]; P[P[k].de] = { ...o, n: (o.n ?? o.p) + P[k].p }; } return P;
 }
 
@@ -32,8 +42,8 @@ export function echanger(E, a, b) {
   const P = E.plan, net = e => e ? { r: e.r, ...(e.auto || e.p == null ? {} : { p: e.p }), ...(e.de ? { de: e.de } : {}), ...(e.gel ? { gel: 1 } : {}) } : null; if (a === b || !P[a] || P[b]?.de === a || P[a].de === b) return [];
   const vers = k => k === a ? b : k === b ? a : k, ops = new Map([[b, net(P[a])], [a, net(P[b])]]);
   for (const k in P) if (P[k].de === a || P[k].de === b) { const c = vers(k), e = ops.get(c) || net(P[k]); ops.set(c, { ...e, de: vers(e.de) }); }
-  /* Un plat déjà cuisiné le reste quand on le déplace : ses ingrédients ont déjà quitté les réserves. */
-  const cuit = E.cuit || {}, marques = cuit[a] === cuit[b] ? [] : [['cuit', b, cuit[a] ?? null], ['cuit', a, cuit[b] ?? null]];
+  /* Un plat déjà cuisiné, ou validé, le reste quand on le déplace. « Pas cuisiné » parle d'un jour précis : cette marque ne voyage pas. */
+  const suit = (c, garde) => { const X = E[c] || {}, x = garde(X[a]), y = garde(X[b]); return !X[a] && !X[b] ? [] : [[c, b, x], [c, a, y]]; }, marques = [...suit('cuit', v => v ?? null), ...suit('fait', v => v && v.e !== 2 ? v : null)];
   return [...[...ops].map(([k, v]) => ['plan', k, v]), ...marques];
 }
 /** Garder de ce plat pour le repas `k`, ou l'annuler si c'était déjà prévu. */

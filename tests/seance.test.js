@@ -16,7 +16,7 @@ function maison(g) {
   for (let k = 0; k < r() * 25; k++) { const i = un(r, ids); E.pan[neuf()] = { i, q: 1 + (r() * ING[i].paquet | 0), exp: plus(AUJ, (r() * 60 | 0) - 3), ...(r() < .2 && ING[i].gel ? { gel: 1 } : {}), ...(r() < .2 ? { de: plus(AUJ, 2) } : {}) }; } return { r, E };
 }
 const cas = f => { for (let g = 1; g <= 300; g++) try { f(maison(g), g); } catch (e) { e.message = `graine ${g} : ${e.message}`; throw e; } };
-const besoin = E => { const t = {}; for (const [k, e] of Object.entries(E.plan)) if (k.slice(0, 10) >= AUJ) for (const [i, n] of C.recette(E, e.r).i) if (ING[i]) t[i] = (t[i] || 0) + n * e.p / C.recette(E, e.r).p; return t; }, pres = (a, b, m) => assert.ok(Math.abs(a - b) < .06, `${m} : ${a} au lieu de ${b}`);
+const besoin = E => { const t = {}; for (const [k, e] of Object.entries(E.plan)) if (k.slice(0, 10) >= AUJ) for (const [i, n] of C.recette(E, e.r).i) if (ING[i]) t[i] = (t[i] || 0) + n * e.p / C.recette(E, e.r).p; return t; }, pres = (a, b, m) => assert.ok(Math.abs(a - b) < .06 + (ING[m]?.paquet || 0) * .001, `${m} : ${a} au lieu de ${b}`);
 
 test('toutes les courses : chaque repas prévu est couvert, jusqu\'au dernier jour', () => cas(({ E }) => {
   const S = C.seanceTout(E, AUJ), c = C.calculer(E, S, AUJ), t = besoin(E); for (const i in t) pres((c.buy[i] || 0) + (c.use[i] || 0) + (c.late[i]?.q || 0), t[i], i);

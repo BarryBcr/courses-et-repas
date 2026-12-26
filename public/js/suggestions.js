@@ -3,6 +3,7 @@ import * as C from '/partage/calcul.js';
 import { plus } from '/partage/dates.js';
 import { TOUS } from '/partage/restes.js';
 import { recommander } from '/partage/recommander.js';
+import { VALIDE, etatDe, marquer } from '/partage/suivi.js';
 import { A, jouer, proteger, redessiner, repas } from './actions.js';
 import { F, V } from './ecrans.js';
 import { D, S, saisir, section } from './fenetres.js';
@@ -77,15 +78,17 @@ async function traduire(id, neuf, tete) {
   try { const v = await api('monde/traduire', { corps: { id, langue: P.lang } }), r = N.E.recs[neuf]; if (!r || r.h !== avant) return; const { x, ...y } = r; faire([['recs', neuf, { ...y, h: (tete + v.h).slice(0, 5000), ...(x?.length && v.x.length ? { x: v.x } : x ? { x } : {}) }]]); if (!$('dlg').open) redessiner(true); else if (S.r === neuf && $('din').querySelector('[data-a=like]')) D.recette(1); } catch { /* la préparation reste en anglais, elle se lit et se modifie */ }
 }
 const poser = async (ctx, id, plusTard = {}) => { const mien = duMonde(id) ? await prendre(id) : id; jouer(repas(ctx, { r: mien, ...plusTard }), t('planned1'), { ouvert: 1 }); return mien; };
+/** Validé dans la journée : c'est la même marque que dans la fiche du repas, « Réajuster » n'y touchera pas. */
+function valide(c) { S.faits[c] = 1; if (etatDe(E(), c) !== 'cuit') faire(marquer(E(), c, VALIDE)); D.journee(); }
 let occupe = false; const seul = f => proteger(async v => { if (occupe) return; occupe = true; try { await f(v); } finally { occupe = false; } });
 
 Object.assign(A, {
   recoautre: () => recommanderIci(),
   setmeal: seul(async v => { const { ctx } = S; if (duMonde(v)) toast(t('loading')); await poser(ctx, v); if (ctx.endsWith('c') && E().plan[ctx]) return D.garder(ctx); $('dlg').close(); }),
-  journee(jour) { const creneaux = C.MOMENTS.map(s => `${jour}|${s}`); saisir({ jour, creneaux, faits: {}, props: {}, vus: [] }); proposerJour(creneaux); },
+  journee(jour) { const creneaux = C.MOMENTS.map(s => `${jour}|${s}`); saisir({ jour, creneaux, faits: Object.fromEntries(creneaux.filter(c => ['cuit', 'valide'].includes(etatDe(E(), c))).map(c => [c, 1])), props: {}, vus: [] }); proposerJour(creneaux.filter(c => !S.faits[c])); },
   autresjour: proteger(() => proposerJour(S.creneaux.filter(c => !S.faits[c]))),
-  valider: seul(async v => { const i = v.indexOf('>'), c = v.slice(0, i), ici = S.faits; await poser(c, v.slice(i + 1)); if (S.faits !== ici) return; S.faits[c] = 1; D.journee(); }),
-  gardercelui(c) { S.faits[c] = 1; D.journee(); }, rouvrir(c) { delete S.faits[c]; if (S.props[c]) D.journee(); else proposerJour([c]); },
+  valider: seul(async v => { const i = v.indexOf('>'), c = v.slice(0, i), ici = S.faits; await poser(c, v.slice(i + 1)); if (S.faits !== ici) return; valide(c); }),
+  gardercelui: c => valide(c), rouvrir(c) { delete S.faits[c]; if (etatDe(E(), c) === 'valide') faire(marquer(E(), c, null)); if (S.props[c]) D.journee(); else proposerJour([c]); },
   echange: ctx => D.echange(ctx),
   echanger(v) { const i = v.indexOf('>'), a = v.slice(0, i), b = v.slice(i + 1), ops = C.echanger(E(), a, b); if (ops.length) jouer(ops, t(E().plan[b] ? 'mealSwapped' : 'mealMoved')); },
   monde(id) { saisir({}); D.mondial(id); },

@@ -27,8 +27,9 @@ export const HEURES = { heure_l: [600, 959], heure_d: [960, 1439] };
 export const RECHAUFFER = 10;
 /** Quand on mange (`repas`) et quand s'y mettre (`debut`), en minutes depuis minuit ; null pour un moment sans heure fixe. Un plat plus long que la journée commence à minuit, jamais la veille. */
 export function horaire(V, s, duree, reste) { if (!'ld'.includes(s)) return null; const repas = mesure(V, `heure_${s}`), t = reste ? RECHAUFFER : duree; return { repas, duree: t, debut: Math.max(0, repas - t) }; }
+/** Heure où chaque repas est derrière nous, en minutes. */
+export function fins(V) { const midi = mesure(V, 'heure_l'); return { m: Math.min(630, midi), l: midi + 90, g: 1080, d: 1440 }; }
 /** Prochain repas prévu ce jour-là, à cette heure (minutes depuis minuit), ou null. Un repas reste « prochain » pendant qu'on le mange ; personne à table, rien à annoncer. */
 export function prochain(V, jour, heure) {
-  const midi = mesure(V, 'heure_l'), fin = { m: Math.min(630, midi), l: midi + 90, g: 1080, d: 1440 };
-  return ['m', 'l', 'g', 'd'].map(s => `${jour}|${s}`).find(k => V.plan[k]?.p > 0 && heure < fin[k.slice(11)]) || null;
+  const fin = fins(V); return ['m', 'l', 'g', 'd'].map(s => `${jour}|${s}`).find(k => V.plan[k]?.p > 0 && !V.plan[k].non && heure < fin[k.slice(11)]) || null;
 }

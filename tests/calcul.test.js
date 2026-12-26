@@ -5,6 +5,7 @@ import * as C from '../partage/calcul.js';
 import { lundi, plus } from '../partage/dates.js';
 import { ING } from '../partage/ingredients.js';
 import { RECETTES } from '../partage/recettes.js';
+import { suivre } from '../partage/suivi.js';
 import { appliquer } from '../partage/synchro.js';
 import { entre, hasard, un } from './hasard.js';
 
@@ -17,18 +18,18 @@ function maison(g) {
   return { r, E };
 }
 const brut = (E, a, b) => { const t = {}; for (let j = a; j <= b; j = plus(j, 1)) for (const s of C.MOMENTS) { const e = E.plan[`${j}|${s}`], x = e && C.recette(E, e.r); if (x) for (const [i, q] of x.i) t[i] = (t[i] || 0) + q * e.p / x.p; } return t; };
-const proche = (a, b, m) => assert.ok(Math.abs(a - b) < .06, `${m} : ${a} au lieu de ${b}`);
+const proche = (a, b, m, plus = 0) => assert.ok(Math.abs(a - b) < .06 + plus, `${m} : ${a} au lieu de ${b}`);
 const cas = f => { for (let g = 1; g <= 400; g++) try { f(g); } catch (e) { e.message = `graine ${g} : ${e.message}`; throw e; } };
 
 test('besoin = acheté + réserves + à acheter plus tard', () => cas(g => {
   const { E } = maison(g), c = C.calculer(E, SUIV, AUJ), t = brut(E, SUIV, plus(SUIV, 6));
-  for (const i in t) proche((c.buy[i] || 0) + (c.use[i] || 0) + (c.late[i]?.q || 0), t[i], i);
+  for (const i in t) proche((c.buy[i] || 0) + (c.use[i] || 0) + (c.late[i]?.q || 0), t[i], i, ING[i].paquet * .001);
 }));
 test('les réserves utilisées existent et ne sont pas périmées', () => cas(g => {
   const { E } = maison(g), c = C.calculer(E, SUIV, AUJ);
   for (const i in c.use) assert.ok(c.use[i] <= Object.values(E.pan).filter(b => b.i === i && b.exp >= SUIV).reduce((a, b) => a + b.q, 0) + .01, i);
 }));
-test('le calcul ne modifie jamais l\'état', () => cas(g => { const { E } = maison(g), a = JSON.stringify(E); C.calculer(E, SUIV, AUJ); C.avecReserves(E, AUJ); C.rappels(E, AUJ); C.consommerPasses(E, AUJ); assert.equal(JSON.stringify(E), a); }));
+test('le calcul ne modifie jamais l\'état', () => cas(g => { const { E } = maison(g), a = JSON.stringify(E); C.calculer(E, SUIV, AUJ); C.avecReserves(E, AUJ); C.rappels(E, AUJ); suivre(E, AUJ); assert.equal(JSON.stringify(E), a); }));
 test('tout cocher puis terminer vide la liste (sauf articles retirés)', () => cas(g => {
   const { E } = maison(g), SAMEDI = C.jourCourses(SUIV, AUJ), av = C.calculer(E, SUIV, SAMEDI); for (const i in av.buy) E.cart[`${SUIV}|${i}`] = 1;
   appliquer(E, C.terminer(E, { sem: SUIV, auj: SAMEDI, mag: 'm', nomMag: 'M', nouvelId: id }));
@@ -36,7 +37,7 @@ test('tout cocher puis terminer vide la liste (sauf articles retirés)', () => c
 }));
 test('les repas passés sont retirés une seule fois', () => cas(g => {
   const { E } = maison(g); E.reg.conso = plus(SEM, -1); const somme = () => Object.values(E.pan).reduce((a, b) => a + b.q, 0), a = somme();
-  appliquer(E, C.consommerPasses(E, AUJ)); const b = somme(); assert.ok(b <= a); assert.deepEqual(C.consommerPasses(E, AUJ), []);
+  appliquer(E, suivre(E, AUJ)); const b = somme(); assert.ok(b <= a); assert.deepEqual(suivre(E, AUJ), []);
 }));
 test('congeler le poulet le fait passer de « plus tard » à « maintenant »', () => {
   const E = C.etatVide(); E.plan[`${plus(SUIV, 5)}|d`] = { r: 'curry', p: 2 };

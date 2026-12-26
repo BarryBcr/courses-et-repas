@@ -1,7 +1,7 @@
 # Modèle de données (V2, 26/12/2026)
 
 ## Maisons
-- Collections **propres à une maison** : plan, pan, extra, mag, adj, skip, cart, geler, foyer, rythme, equip, mini, cuit, verif, fixe, jete, achat (magasin où acheter un article ; absent = magasin principal). Clé enregistrée : `maison~clé`.
+- Collections **propres à une maison** : plan, pan, extra, mag, adj, skip, cart, geler, foyer, rythme, equip, mini, cuit, fait, pris, verif, fixe, jete, achat (magasin où acheter un article ; absent = magasin principal). Clé enregistrée : `maison~clé`.
 - `reg.conso` (dernier jour retiré des réserves) existe par maison : `conso~maison`. `reg.bud` est commun.
 - Collections **communes** : recs, ings, like, prix, hist (champ `m` = maison), choix, maisons, gens, presence, situations, regime, avis.
 - `partage/maisons.js` : `chez(E, maison)` rend un état à l'ancien format, `ranger(maison, ops)` remet le préfixe. `calcul.js` ne connaît pas les maisons.
@@ -35,7 +35,9 @@
 
 ## Réserves utiles
 - `mini` (maison) : `ingrédient` → quantité à toujours avoir. Comparée à ce qui restera après les repas de la séance ; le manque rejoint `buy` et se lit à part dans `min`. Ni produits de la maison, ni articles libres.
-- `cuit` (maison) : `date|moment` → recette déjà cuisinée, dont les ingrédients ont quitté les réserves. `besoins()` l'ignore ; effacée au passage du jour. Elle suit le plat quand on l'échange.
+- `fait` (maison) : `date|moment` → `{ r, e }`, ce qu'on a dit du repas : 1 cuisiné, 2 pas cuisiné, 3 validé (« Réajuster » n'y touche pas). Seule marque écrite par les téléphones ; sans effet si `r` n'est plus le plat prévu. Règles : `partage/suivi.js`.
+- `pris` (maison) : `date|moment` → ce que ce repas a retiré des réserves, pour pouvoir le rendre exactement. **Écrit par le serveur seul** (absent de `COL`) : deux téléphones ne retirent jamais deux fois. Sans réponse, un repas passé compte comme cuisiné, corrigeable 7 jours.
+- `cuit` (maison) : ancienne forme de `fait`, encore lue pour les téléphones pas à jour.
 - `verif` (maison) : `ingrédient` → `{ d, q? }`, réserve confirmée ce jour-là (`q` = quantité confirmée, même étonnante). La clé `semaine` garde le jour de la dernière vérification.
 - `fixe` (maison) : `ingrédient` → `{ q, d? }`, à acheter chaque semaine (plancher de `buy`, `d` = dernier achat, redû après 5 jours).
 - `jete` (maison) : id → `{ d, i, q, v? }`, aliment jeté ce jour-là et sa valeur ; sans `v`, le prix n'était pas connu.

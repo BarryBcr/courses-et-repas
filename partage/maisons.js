@@ -4,10 +4,10 @@
  * calcul.js n'a donc jamais à connaître les maisons. ranger() refait le chemin inverse avant d'écrire.
  */
 import { plus } from './dates.js';
-import { resoudre } from './restes.js';
+import { resoudre, souche } from './restes.js';
 
-export const PROPRES = ['plan', 'pan', 'extra', 'mag', 'adj', 'skip', 'cart', 'geler', 'foyer', 'achat', 'rythme', 'equip', 'mini', 'cuit', 'verif', 'fixe', 'jete'];
-const propre = new Set(PROPRES);
+export const PROPRES = ['plan', 'pan', 'extra', 'mag', 'adj', 'skip', 'cart', 'geler', 'foyer', 'achat', 'rythme', 'equip', 'mini', 'cuit', 'verif', 'fixe', 'jete', 'fait', 'pris'];
+const propre = new Set(PROPRES), MARQUES = { 1: 'cuit', 2: 'non', 3: 'ok' };
 export const JOURS_MAX = 92;
 
 /** Où est cette personne ce jour-là : présence notée pour le jour, sinon sa maison habituelle. null = dans aucune de nos maisons. */
@@ -22,6 +22,8 @@ export function chez(E, m) {
   const V = { ...E }, tete = `${m}~`, n = {};
   for (const c of PROPRES) { V[c] = {}; for (const k in E[c]) if (k.startsWith(tete)) V[c][k.slice(tete.length)] = E[c][k]; }
   for (const k in V.plan) if (V.plan[k].p == null) { const j = k.slice(0, 10); V.plan[k] = { ...V.plan[k], p: k.endsWith('|c') ? 0 : n[j] ??= presents(E, m, j).length, auto: 1 }; }
+  /* Ce qu'on a dit de ce repas : cuisiné, pas cuisiné, validé. Un autre plat mis à la place depuis repart sans marque. */
+  for (const k in V.fait) if (V.plan[k] && souche(E, V.fait[k].r) === souche(E, V.plan[k].r)) V.plan[k] = { ...V.plan[k], [MARQUES[V.fait[k].e]]: 1 };
   V.plan = resoudre(V.plan);
   V.reg = { ...(E.reg.bud ? { bud: E.reg.bud } : {}), ...(E.reg[`conso~${m}`] ? { conso: E.reg[`conso~${m}`] } : {}) };
   return V;

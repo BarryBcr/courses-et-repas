@@ -41,7 +41,7 @@ const GUICHET = {
 const VERSION = readFileSync(join(RACINE, 'public/service-worker.js'), 'utf8').match(/courses-\d+/)[0];
 const API = {
   'GET /api/etat': (q, u, s) => { etat.entretenir(); return { ...etat.depuis(+u.searchParams.get('depuis')), jour: etat.aujourdhui(), version: VERSION, credits: prix.credits(), ia: { ...chatgpt.etat(), reste: ia.reste() }, moi: s.compte, demandes: demandes.enAttente() }; },
-  'POST /api/etat': async q => { const b = await json(q, 2e6); acces.proteger(b.ops); etat.ecrire(b.ops); return etat.depuis(b.depuis); },
+  'POST /api/etat': async q => { const b = await json(q, 2e6); acces.proteger(b.ops); etat.ecrire(b.ops); if (b.ops.some(o => o[0] === 'fait' || o[0] === 'plan')) etat.entretenir(); return etat.depuis(b.depuis); },
   'GET /api/lieux': async (q, u) => u.searchParams.has('lat') ? [await lieux.nommer(...position(u))] : lieux.chercher(u.searchParams.get('q')),
   'GET /api/magasins': (q, u) => lieux.magasins(...position(u)),
   'POST /api/prix': async q => { const b = await json(q); return { ...await prix.chercher({ magasin: String(b.magasin), ing: String(b.ing), offre: b.offre ? String(b.offre) : null, force: !!b.force, auto: !!b.auto }), credits: prix.credits() }; },

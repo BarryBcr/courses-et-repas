@@ -22,7 +22,7 @@ const frais = (E, i) => { const g = ingredient(E, i); return !!g && g.garde <= 1
 
 /** Le repas du jour visé et ses voisins : [{ jour, s, r }]. */
 function semaineDe(V, E, jour, sauf) {
-  const L = [], l = lundi(jour); for (let i = 0; i < 7; i++) for (const s of TOUS) { const j = plus(l, i), k = `${j}|${s}`, r = k !== sauf && V.plan[k] && recette(E, V.plan[k].r); if (r) L.push({ jour: j, s, r }); }
+  const L = [], l = lundi(jour); for (let i = 0; i < 7; i++) for (const s of TOUS) { const j = plus(l, i), k = `${j}|${s}`, r = k !== sauf && V.plan[k] && !V.plan[k].non && recette(E, V.plan[k].r); if (r) L.push({ jour: j, s, r }); }
   return L;
 }
 /**

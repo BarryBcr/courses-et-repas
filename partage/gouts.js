@@ -18,7 +18,8 @@ export function ressemblance(a, b, w) {
 /** Dernière fois où chaque recette a été mangée ou est déjà prévue autour de ce jour, toutes maisons confondues. */
 export function vus(E, jour) {
   const d = {}; const voir = (r, j) => { const n = Math.abs(ecart(j, jour)); if (r && (d[r] === undefined || n < d[r])) d[r] = n; };
-  for (const [k, e] of Object.entries(E.plan)) voir(e.r, k.slice(k.indexOf('~') + 1).slice(0, 10)); for (const [k, a] of Object.entries(E.avis)) voir(a.r, k.split('|')[1]);
+  /* Un plat prévu mais pas cuisiné n'a pas été mangé : il peut revenir. */
+  for (const [k, e] of Object.entries(E.plan)) if (!(E.fait[k]?.e === 2 && E.fait[k].r === e.r)) voir(e.r, k.slice(k.indexOf('~') + 1).slice(0, 10)); for (const [k, a] of Object.entries(E.avis)) voir(a.r, k.split('|')[1]);
   return d;
 }
 /** Avis retenus : le plus récent de chaque personne sur chaque recette, plus les anciens « on aime / on n'aime pas ». */

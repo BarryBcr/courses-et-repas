@@ -19,8 +19,8 @@ export function ajouterSemaine(ops, L) { P.sub = 'week'; P.vue = 'tout'; F.q = '
 export const redessiner = garde => dessiner(garde);
 export const aller = tab => { fermer(); P.tab = tab; F.q = ''; F.avec = []; garderPref(); dessiner(); if (tab === 'stores') chargerMagasins(); };
 export const proteger = f => async v => { try { await f(v); } catch (e) { const m = erreur(e); if ($('dlg').open && $('err')) mal(m); else toast(m); } };
-/** Un repas ajouté remet dans la liste ce qu'on en avait retiré. */
-export function repas(v, m, r = m && R(m.r)) { const s = v.split('|')[0], ops = [['plan', v, m]]; if (r) for (const [i] of r.i) for (const k in E().skip) if (k.endsWith(`|${i}`) && C.concerne(k.slice(0, 10), s)) ops.push(['skip', k, null]); return ops; }
+/** Un repas ajouté remet dans la liste ce qu'on en avait retiré, et repart sans marque « cuisiné » ou « validé ». */
+export function repas(v, m, r = m && R(m.r)) { const s = v.split('|')[0], ops = [['plan', v, m], ...(E().fait[v] ? [['fait', v, null]] : [])]; if (r) for (const [i] of r.i) for (const k in E().skip) if (k.endsWith(`|${i}`) && C.concerne(k.slice(0, 10), s)) ops.push(['skip', k, null]); return ops; }
 
 export async function chargerMagasins() {
   if (!lieu()) return; const k = cleLieu(); F.erreur = ''; if (F.autour && F.pour === k) return; F.autour = null; F.pour = k;
@@ -82,7 +82,7 @@ export const A = {
   like(v) { const o = E().like[S.r] || 0; jouer([['like', S.r, o === +v ? null : +v]], '', { ouvert: 1 }); D.recette(1); },
   autoserv() { jouer([['plan', S.ctx, { r: S.r, ...lie() }]], '', { ouvert: 1 }); S.p = E().plan[S.ctx].p; S.auto = 1; D.recette(1); },
   serv(v) { S.auto = 0; S.fixe = 1; S.p = Math.min(12, Math.max(1, S.p + +v)); if (S.ctx) jouer([['plan', S.ctx, { r: S.r, p: S.p, ...lie() }]], '', { ouvert: 1 }); D.recette(1); },
-  pick: v => D.choisir(v), picktout: v => D.choisir(v, 1), unmeal() { jouer([['plan', S.ctx, null]], t('removeMeal')); }, planit: () => D.creneau(), setslot(v) { jouer(repas(v, { r: S.r, ...(S.fixe ? { p: S.p } : {}) }), t('planned1')); },
+  pick: v => D.choisir(v), picktout: v => D.choisir(v, 1), planit: () => D.creneau(), setslot(v) { jouer(repas(v, { r: S.r, ...(S.fixe ? { p: S.p } : {}) }), t('planned1')); },
   morerow() { memoRecette(); S.rows.push(['oignon', '']); D.nouvelle(); },
   oterreste() { memoRecette(); S.x = null; D.nouvelle(); },
   saveing() { const n = $('gn').value.trim(), p = nombre('gp'), g = nombre('gg'), c = nombre('gc'); if (!n || !(p > 0) || !(g >= 0 && g <= 3650) || !(c >= 0 && c <= 720)) return mal('bad'); const id = `x${nouvelId()}`; faire([['ings', id, { n, rayon: $('gr').value, u: $('gu').value, paquet: p, garde: Math.round(g), gel: Math.round(c), ...($('gal').checked ? { al: [...document.querySelectorAll('.fam:checked')].map(e => e.value) } : {}) }]]); S.rows[S.ligne][0] = id; D.nouvelle(); },
