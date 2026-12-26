@@ -1,5 +1,5 @@
 /**
- * Comptes, invitations et sessions. Pas d'inscription ouverte : on entre avec un lien personnel, valable une fois et 24 heures.
+ * Comptes, invitations et sessions. Pas d'inscription ouverte : on entre avec un lien personnel (une fois, 24 heures) ou après l'accord d'un membre (demandes.js).
  * Un compte porte l'identifiant de la personne (collection gens) ; son prénom n'est écrit que là, il peut donc changer sans casser l'accès.
  * La base ne garde que des empreintes : une copie de la base n'ouvre rien. L'ancien code de la maison ne sert qu'à créer le tout premier compte.
  */
@@ -10,34 +10,34 @@ import { Erreur } from './http.js';
 import { R } from './reglages.js';
 
 const DUREE = 180 * 864e5, FENETRE = 15 * 6e4, VIE_LIEN = 24 * 36e5, NOM = '__Host-courses', COUT = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
-const empreinte = j => createHash('sha256').update(j).digest('hex'), jeton = () => randomBytes(32).toString('base64url');
-const hacher = (mdp, sel = randomBytes(16).toString('hex')) => `${sel}:${scryptSync(mdp, sel, 32, COUT).toString('hex')}`;
+export const empreinte = j => createHash('sha256').update(j).digest('hex'), jeton = () => randomBytes(32).toString('base64url');
+export const hacher = (mdp, sel = randomBytes(16).toString('hex')) => `${sel}:${scryptSync(mdp, sel, 32, COUT).toString('hex')}`;
 const verifier = (mdp, hache, cout = COUT) => { const [sel, h] = hache.split(':'); return timingSafeEqual(scryptSync(mdp, sel, 32, cout), Buffer.from(h, 'hex')); };
-const LEURRE = hacher(jeton()), simple = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
+const LEURRE = hacher(jeton()); export const simple = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const normaliserCode = c => String(c ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 64);
-const nomPropre = n => { const s = String(n ?? '').normalize('NFC').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 30); if (!s) throw new Erreur(400, 'nom_manque'); return s; };
+export const nomPropre = n => { const s = String(n ?? '').normalize('NFC').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 30); if (!s) throw new Erreur(400, 'nom_manque'); return s; };
 
 /** Dix caractères au moins, et pas une évidence. Pas de règle de composition : la longueur protège mieux. */
-function motDePasse(m, nom) {
+export function motDePasse(m, nom) {
   const s = String(m ?? '').normalize('NFC'); if (s.length < 10) throw new Erreur(400, 'mdp_court'); if (s.length > 200) throw new Erreur(400, 'format');
   if (new Set(s).size < 5 || (nom && simple(s).replace(/[^a-z]/g, '') === simple(nom).replace(/[^a-z]/g, '')) || /^(0?123456789\d*|motdepasse\d*|password\d*|azertyuiop|qwertyuiop|qwertzuiop)$/.test(simple(s))) throw new Erreur(400, 'mdp_simple');
   return s;
 }
 /* 5 essais par adresse et 40 au total par quart d'heure, tous guichets confondus. */
-function compter(ip) {
+export function compter(ip) {
   const t = Date.now(); sql('DELETE FROM essais WHERE quand<?').run(t - FENETRE);
   if (sql('SELECT count(*) n FROM essais WHERE ip=?').get(ip).n >= 5 || sql('SELECT count(*) n FROM essais').get().n >= 40) throw new Erreur(429, 'trop_essais');
   sql('INSERT INTO essais VALUES(?,?)').run(ip, t);
 }
 const refuser = (ip, code) => { console.warn(JSON.stringify({ evt: 'connexion_refusee', ip })); throw new Erreur(401, code); };
 const APPAREILS = [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Macintosh/, 'Mac'], [/Windows/, 'Windows'], [/Linux/, 'Linux']];
-function ouvrir(compte, ip, ua) {
+export function ouvrir(compte, ip, ua) {
   const j = jeton(), t = Date.now(); sql('DELETE FROM essais WHERE ip=?').run(ip);
   sql('INSERT INTO sessions(jeton,cree,vu,compte,appareil) VALUES(?,?,?,?,?)').run(empreinte(j), t, t, compte, APPAREILS.find(a => a[0].test(ua))?.[1] || '?');
   console.log(JSON.stringify({ evt: 'connexion', ip })); return `${NOM}=${j}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${DUREE / 1000}`;
 }
 export const premier = () => sql('SELECT count(*) n FROM comptes').get().n === 0;
-const poserMdp = (gens, mdp) => sql('INSERT INTO comptes VALUES(?,?,?) ON CONFLICT(gens) DO UPDATE SET mdp=excluded.mdp').run(gens, mdp, Date.now());
+export const poserMdp = (gens, mdp) => sql('INSERT INTO comptes VALUES(?,?,?) ON CONFLICT(gens) DO UPDATE SET mdp=excluded.mdp').run(gens, mdp, Date.now());
 
 /** Premier compte (avec l'ancien code), puis connexions par prénom et mot de passe. */
 export function connecter({ code, nom, mdp }, ip, ua) {
@@ -85,7 +85,7 @@ export function session(req) {
 }
 export const effacer = `${NOM}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0`;
 function fermer(id) { sql('DELETE FROM abonnements WHERE session=?').run(id); sql('DELETE FROM sessions WHERE jeton=?').run(id); }
-function fermerTout(compte, sauf) { for (const s of sql('SELECT jeton FROM sessions WHERE compte=?').all(compte)) if (s.jeton !== sauf) fermer(s.jeton); }
+export function fermerTout(compte, sauf) { for (const s of sql('SELECT jeton FROM sessions WHERE compte=?').all(compte)) if (s.jeton !== sauf) fermer(s.jeton); }
 export const deconnecter = (s, tous) => tous ? fermerTout(s.compte) : fermer(s.id);
 /** Mes appareils et les personnes qui ont un accès. Les 12 premiers caractères de l'empreinte suffisent à désigner une session, sans permettre de l'ouvrir. */
 export const etatComptes = s => ({

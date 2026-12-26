@@ -20,3 +20,11 @@
 
 ## Comptes
 - Tables `comptes`, `invitations`, `sessions.compte`. L'ancien code partagé ne sert qu'à créer le tout premier compte.
+
+## Ajouts du lot 6
+- `manque` (commune) : `magasin|ingrédient` → `{d, w}`, article introuvable dans ce magasin (`w` : `auto` = la recherche n'a rien trouvé, `main` = dit par quelqu'un).
+- `geler` : 1 = à congeler, 2 = pris maintenant même s'il est fragile.
+- `recs.o` : mesure d'origine de chaque ingrédient, `recs.url` : page de la recette d'origine.
+- **Séance de courses** `{cle, du, au, tout?}` : une semaine, ou « Tout » (tous les jours planifiés). La clé de « Tout » est le dimanche d'avant, pour ne jamais mélanger ses coches avec celles d'une semaine.
+- Côté téléphone seulement (`public/js/moment.js`) : `P.courses` = courses en cours, `P.rangees` = dernières courses finies, pour que le ticket corrige leur dépense au lieu d'en créer une deuxième.
+- Les demandes d'accès (`serveur/demandes.js`) vivent en mémoire : un redémarrage les efface, la personne redemande.

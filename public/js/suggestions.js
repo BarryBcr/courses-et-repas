@@ -6,7 +6,7 @@ import { A, jouer, proteger, redessiner, repas } from './actions.js';
 import { F, V } from './ecrans.js';
 import { D, S, saisir, section } from './fenetres.js';
 import { E, N, P, api, auj, faire, maison, nouvelId, synchro } from './noyau.js';
-import { $, G, bouton, chips, cap, dt, erreur, esc, fenetre, gn, ic, mal, nm, photo, plat, q, t, toast, vide, dp, bas } from './outils.js';
+import { $, origineRecette, G, bouton, chips, cap, dt, erreur, esc, fenetre, gn, ic, mal, nm, photo, plat, q, t, toast, vide, dp, bas } from './outils.js';
 import { convives, etiquette } from './verdicts.js';
 
 /* Recettes de la bibliothèque déjà reçues : elles n'entrent dans les nôtres qu'une fois choisies. */
@@ -49,7 +49,7 @@ Object.assign(D, {
   mondial(id) {
     const r = monde.get(id); saisir({ m: id, ctx: S.ctx }); if (!r) return;
     fenetre(esc(nm(r.n)), `<div class="esp">${photo(r, 'haut')}</div><p class="hint">${[paysDe(r), `${r.t} ${t('min')}`, `${r.p} ${t(r.p > 1 ? 'eaters' : 'eater')}`].filter(Boolean).join(', ')}</p>${etiquette(r)}
-    ${section(t('ingr'), r.i.filter(x => G(x[0])).map(([i, n]) => `<div class="line"><span>${esc(gn(i))}</span><b class="num">${q(n, G(i).u)}</b></div>`).join('') + r.x.map(x => `<div class="line"><span>${esc(x)}</span></div>`).join(''))}${section(t('method'), `<p class="txt" id="prep">${esc(r.h)}</p>`)}<p class="note">${esc(r.cr)}</p><p id="err" class="err" role="alert"></p>
+    ${section(t('ingr'), r.i.filter(x => G(x[0])).map(([i, n]) => `<div class="line"><span>${esc(gn(i))}${r.o?.[i] ? `<br><small>${esc(r.o[i])}</small>` : ''}</span><b class="num">${q(n, G(i).u)}</b></div>`).join('') + r.x.map(x => `<div class="line"><span>${esc(x)}</span></div>`).join(''))}${section(t('method'), `<p class="txt" id="prep">${esc(r.h)}</p>`)}<p class="note">${esc(r.cr)}${origineRecette(r)}</p><p id="err" class="err" role="alert"></p>
     <div class="btns">${bouton('mondeplan', t('planIt'))}${bouton('mondeprendre', t('addOurs'), { i: 'plus', alt: 1 })}${P.lang !== 'en' && N.ia?.branche ? bouton('mondetrad', t('translate'), { i: 'translate', alt: 1 }) : ''}</div>`);
   },
   /** Autre chemin que le glisser : choisir la case avec laquelle échanger. */

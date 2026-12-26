@@ -1,10 +1,11 @@
 /** Les fenêtres du bas. Chacune lit l'état et garde sa saisie dans `S` (saisie en cours) ; les actions sont dans actions.js. */
 import * as C from '/partage/calcul.js';
+import { parAliment, parDate, prevu } from '/partage/reserves.js';
 import { ecart, iso, lundi, plus } from '/partage/dates.js';
 import { RAYONS } from '/partage/ingredients.js';
 import { E, N, P, auj, sem } from './noyau.js';
 import { alertePrix, calc } from './ecrans.js';
-import { $, DEC, ERRZ, G, bouton, cap, champ, choix, courant, dt, esc, eur, fenetre, gn, ic, jm, logo, miens, nm, options, origine, pas, photo, plat, prixAuto, q, seg, t, toast, unite, vide, dp } from './outils.js';
+import { $, DEC, ERRZ, G, bouton, cap, champ, choix, courant, dt, esc, eur, fenetre, gn, ic, jm, logo, miens, nm, options, origine, origineRecette, pas, photo, plat, prixAuto, q, seg, t, toast, unite, vide, dp } from './outils.js';
 import { FAMILLES } from '/partage/regimes.js';
 import { noteur, vus, REPOS } from '/partage/gouts.js';
 import { bilan, convives, etiquette } from './verdicts.js';
@@ -31,7 +32,7 @@ export const D = {
   recette(garde) {
     const r = R(S.r), l = E().like[r.id] || 0;
     fenetre(esc(nm(r.n)), `<div class="esp">${photo(r, 'haut')}</div>${r.own && !r.img ? `<div id="phx">${blocPhotos()}</div>` : ''}<p class="hint">${r.t} ${t('min')}</p>${verdict(r, S.ctx?.slice(0, 10))}<div class="two"><button class="btn alt${l > 0 ? ' oui' : ''}" data-a="like" data-v="1" aria-pressed="${l > 0}">${ic('heart', l > 0)}${t('like')}</button><button class="btn alt${l < 0 ? ' oui' : ''}" data-a="like" data-v="-1" aria-pressed="${l < 0}">${t('dislike')}</button></div>
-    ${pas(t('servings'), S.p, 'serv')}${S.ctx ? `<p class="hint">${t(S.auto ? 'autoServ' : 'fixedServ')}${S.auto ? '' : ` <button class="link" data-a="autoserv">${t('backAuto')}</button>`}</p>` : ''}${section(t('ingr'), r.i.filter(x => G(x[0])).map(([id, n]) => `<div class="line"><span>${esc(gn(id))}</span><b class="num">${q(n * S.p / r.p, G(id).u)}</b></div>`).join('') + (r.x || []).map(x => `<div class="line"><span>${esc(x)}</span></div>`).join(''))}${r.h && nm(r.h) ? section(t('method'), `<p class="txt">${esc(nm(r.h))}</p>`) : ''}${r.cr ? `<p class="note">${esc(r.cr)}</p>` : ''}
+    ${pas(t('servings'), S.p, 'serv')}${S.ctx ? `<p class="hint">${t(S.auto ? 'autoServ' : 'fixedServ')}${S.auto ? '' : ` <button class="link" data-a="autoserv">${t('backAuto')}</button>`}</p>` : ''}${section(t('ingr'), r.i.filter(x => G(x[0])).map(([id, n]) => `<div class="line"><span>${esc(gn(id))}${r.o?.[id] ? `<br><small>${esc(r.o[id])}</small>` : ''}</span><b class="num">${q(n * S.p / r.p, G(id).u)}</b></div>`).join('') + (r.x || []).map(x => `<div class="line"><span>${esc(x)}</span></div>`).join(''))}${r.h && nm(r.h) ? section(t('method'), `<p class="txt">${esc(nm(r.h))}</p>`) : ''}${r.cr ? `<p class="note">${esc(r.cr)}${origineRecette(r)}</p>` : ''}
     <div class="btns">${S.ctx ? `<div class="two">${bouton('pick', t('changeMeal'), { v: S.ctx, alt: 1 })}${bouton('unmeal', t('removeMeal'), { alt: 1 })}</div>${S.ctx.slice(0, 10) >= auj() ? bouton('echange', t('swapMeal'), { i: 'arrows-left-right', v: S.ctx, alt: 1 }) : ''}` : bouton('planit', t('planIt'))}${S.ctx && S.ctx.slice(0, 10) <= auj() ? bouton('avis', t('giveOpinion'), { i: 'heart', v: S.ctx, alt: 1 }) : ''}${r.own ? `<div class="two">${bouton('editrec', t('edit'), { alt: 1 })}${bouton('delrec', t('del'), { alt: 1 })}</div>` : ''}</div>`, garde);
   },
   /** Plats possibles à ce repas : selon nos goûts et nos réserves, les récents à la fin, les plats qui ne vont pas à tous mis de côté. */
@@ -57,6 +58,13 @@ export const D = {
     ${section(t('lastShops'), L.length ? L.slice(0, 12).map(h => `<button class="next" data-a="spend" data-v="${h.id}">${logo({ n: h.s })}<span><b>${esc(h.s || t('store'))}</b><small>${jm(h.d)}${Object.keys(N.E.maisons).length > 1 && N.E.maisons[h.m] ? `, ${esc(N.E.maisons[h.m].n)}` : ''}</small></span><b class="num">${eur(h.v)}</b></button>`).join('') : `<p class="hint">${t('noSpend')}</p>`)}<div class="btns"><div class="two">${bouton('spend', t('add'), { i: 'plus', v: '', alt: 1 })}${bouton('ticket', t('scanTicket'), { i: 'receipt', alt: 1 })}</div></div>`);
   },
   depense(id) { const h = E().hist[id]; saisir({ id }); fenetre(t('addSpend').replace(/^.*$/, x => h ? esc(h.s || t('spent')) : x), `${champ(t('amount'), 'fv', h ? h.v : '', DEC)}${champ(t('store'), 'fs', h ? h.s : courant()?.n || '', 'maxlength="60"')}${champ(t('date'), 'fd', h ? h.d : auj(), `type="date" max="${auj()}"`)}${ERRZ}<div class="btns">${bouton('savespend', t('save'))}${h ? bouton('delspend', t('del'), { alt: 1 }) : ''}</div>`); },
+  /** Un aliment : combien il en reste, ce que les repas en prendront, et les dates dessous. */
+  aliment(i) {
+    const x = parAliment(E()).find(y => y.i === i); if (!x) return $('dlg').close(); const g = G(i), au = C.seanceTout(E(), auj()).au, { besoin } = prevu(E(), i, auj(), au), L = parDate(E(), i), reste = Math.round((x.q - besoin) * 10) / 10; saisir({ ali: i }); const saut = g.u === 'p' ? 1 : g.paquet >= 500 ? 100 : 50;
+    fenetre(esc(gn(i)), `<div class="reste"><button class="rond" data-a="pasreste" data-v="${-saut}" aria-label="-${saut}">${ic('minus')}</button>${champ(`${t('qLeft')} (${unite(g.u)})`, 'fq', x.q, DEC)}<button class="rond" data-a="pasreste" data-v="${saut}" aria-label="+${saut}">${ic('plus')}</button></div>
+    ${besoin > .05 ? `<p class="hint">${t('mealsNeed')} ${q(Math.round(besoin * 10) / 10, g.u)}. ${reste >= 0 ? `${t('willRemain')} ${q(reste, g.u)}.` : `<span class="w">${t('willMiss')} ${q(-reste, g.u)}.</span>`}</p>` : ''}${ERRZ}<div class="btns">${bouton('fixer', t('save'))}${bouton('plusdutout', t('gone'), { alt: 1 })}</div>
+    ${section(t('byDate'), L.map(d => `<button class="line" data-a="stock" data-v="${d.ids[0]}"><span>${d.gel ? `${ic('snowflake')} ` : ''}${d.exp < auj() ? t('expired') : `${t('until')} ${jm(d.exp)}`}</span><b class="num">${q(d.q, g.u)}</b></button>`).join(''))}${g.gel && x.gel < x.q ? `<div class="btns">${bouton('geltout', t('freeze'), { i: 'snowflake', alt: 1 })}</div>` : ''}${x.gel ? `<div class="btns">${bouton('degeltout', t('thaw'), { i: 'thermometer', alt: 1 })}</div>` : ''}`);
+  },
   reserve(id) {
     const p = E().pan[id], g = p && G(p.i); saisir({ id });
     fenetre(p ? esc(gn(p.i)) : t('addStock'), `${p ? '' : choix(t('rIng'), 'fi', options(false))}${p && !p.gel && g.gel ? `<div class="btns">${bouton('congeler', t('freeze'), { i: 'snowflake', alt: 1 })}</div><p class="hint">${t('freezeTo')} ${jm(plus(auj(), g.gel))}.</p>` : ''}${p?.gel ? `<div class="btns">${bouton('decongeler', t('thaw'), { i: 'thermometer', alt: 1 })}</div><p class="hint">${t('thawNote')}</p>` : ''}
@@ -94,7 +102,7 @@ export const D = {
   },
   ticket() {
     const o = [['', t('ignore')], ...options()];
-    fenetre(t('check'), `<div class="two">${champ(t('total'), 'fv', S.total ?? '', DEC)}${champ(t('date'), 'fd', S.jour || auj(), `type="date" max="${auj()}"`)}</div>${choix(t('store'), 'fs', [...miens().map(m => [m.id, m.n]), ['', S.magasin || t('other')]], S.mag)}${S.deja ? `<label class="chk"><input type="checkbox" id="fr" checked>${t('replaceSpend')} (${eur(S.deja.v)})</label>` : ''}<label class="chk"><input type="checkbox" id="fa"${S.deja ? '' : ' checked'}>${t('addToStock')}</label>
+    fenetre(t('check'), `<div class="two">${champ(t('total'), 'fv', S.total ?? '', DEC)}${champ(t('date'), 'fd', S.jour || auj(), `type="date" max="${auj()}"`)}</div>${choix(t('store'), 'fs', [...miens().map(m => [m.id, m.n]), ['', S.magasin || t('other')]], S.mag)}${S.deja ? `<label class="chk"><input type="checkbox" id="fr" checked>${t('replaceSpend')} (${eur(S.deja.v)})</label>` : ''}<label class="chk"><input type="checkbox" id="fa"${S.deja && !S.ranges ? '' : ' checked'}>${t(S.ranges ? 'addRest' : 'addToStock')}</label>
     ${section(t('lines'), S.articles.map((a, i) => `<div class="tl"><span>${esc(a.n)}<b class="num">${eur(a.p)}</b></span><select id="ti${i}" aria-label="${esc(a.n)}">${o.map(([k, x]) => `<option value="${k}"${k === (a.i || '') ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`).join(''))}${ERRZ}<div class="btns">${bouton('saveticket', t('save'))}</div>`);
   },
   attente(k, note) { fenetre(t(k), `<div class="attente" role="status">${ic('receipt')}<p>${note ? t(note) : t('loading')}</p><span class="barre"></span></div>`); },

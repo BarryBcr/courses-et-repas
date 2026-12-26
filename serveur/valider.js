@@ -18,12 +18,13 @@ export const COL = {
   pan: [cles.chez, v => ({ i: id(v.i), q: nb(v.q, 0, 1e6), exp: jour(v.exp), ...opt(v, 'de', jour), ...opt(v, 'gel', un) })],
   hist: [cles.id, v => ({ d: jour(v.d), v: nb(v.v, 0, 1e5), s: txt(v.s, 60, 1), ...opt(v, 'm', id) })],
   recs: [cles.id, v => ({ n: txt(v.n, 90), s: ['', 'm', 'ld', 'mld'].includes(v.s) ? v.s : non(), p: nb(v.p, 1, 20), t: nb(v.t, 1, 600), h: txt(v.h ?? '', 5000, 1),
-    i: Array.isArray(v.i) && v.i.length && v.i.length <= 40 ? v.i.map(x => [id(x[0]), nb(x[1], .01, 1e5)]) : non(), ...opt(v, 'img', x => /^\/(photos\/[a-f0-9]{32}|img\/[a-z]{1,20})\.jpg$/.test(x) ? x : non()), ...opt(v, 'x', L => liste(L, 40, y => txt(y, 80))), ...opt(v, 'sans', L => liste(L, 20, id)), ...opt(v, 'cr', x => txt(x, 200)), ...opt(v, 'src', id), ...opt(v, 'pays', x => /^[A-Z]{2}$/.test(x) ? x : non()) })],
+    i: Array.isArray(v.i) && v.i.length && v.i.length <= 40 ? v.i.map(x => [id(x[0]), nb(x[1], .01, 1e5)]) : non(), ...opt(v, 'img', x => /^\/(photos\/[a-f0-9]{32}|img\/[a-z]{1,20})\.jpg$/.test(x) ? x : non()), ...opt(v, 'x', L => liste(L, 40, y => txt(y, 80))), ...opt(v, 'sans', L => liste(L, 20, id)), ...opt(v, 'cr', x => txt(x, 200)), ...opt(v, 'src', id), ...opt(v, 'o', x => Object.fromEntries(Object.entries(x).slice(0, 40).map(([k, y]) => [id(k), txt(y, 80)]))), ...opt(v, 'url', x => /^https:\/\/[\w.-]+\/[^\s"'<>]*$/.test(x) ? txt(x, 300) : non()), ...opt(v, 'pays', x => /^[A-Z]{2}$/.test(x) ? x : non()) })],
   ings: [cles.id, v => ({ n: txt(v.n, 60), rayon: RAYONS.includes(v.rayon) ? v.rayon : non(), u: ['g', 'ml', 'p'].includes(v.u) ? v.u : non(), paquet: nb(v.paquet, .01, 1e5), garde: nb(v.garde, 0, 3650), gel: nb(v.gel ?? 0, 0, 720), pp: 0, ...opt(v, 'al', L => liste(L, 20, f => FAMILLES[f] ? f : non())) })],
   like: [cles.id, v => nb(v, -1, 1)], extra: [cles.chez, v => nb(v, .01, 1e5)],
   mag: [cles.chez, v => ({ n: txt(v.n, 60), a: txt(v.a ?? '', 80, 1), lat: nb(v.lat, -90, 90), lon: nb(v.lon, -180, 180), pays: ['FR', 'DE'].includes(v.pays) ? v.pays : non(), ...opt(v, 'm', x => txt(x, 40, 1)), ...opt(v, 'own', un) })],
-  adj: [cles.semaine, v => nb(v, -99, 99)], skip: [cles.semaine, un], cart: [cles.semaine, un], geler: [cles.semaine, un],
+  adj: [cles.semaine, v => nb(v, -99, 99)], skip: [cles.semaine, un], cart: [cles.semaine, un], geler: [cles.semaine, v => v === 2 ? 2 : un(v)],
   prix: [cles.prix, v => ({ p: nb(v.p, .01, 1e4), k: nb(v.k, .01, 1e5), d: jour(v.d), w: ['auto', 'main', 'ticket'].includes(v.w) ? v.w : non(), ...opt(v, 'n', x => txt(x, 120, 1)) })],
+  manque: [cles.prix, v => ({ d: jour(v.d), w: ['auto', 'main'].includes(v.w) ? v.w : non() })],
   achat: [cles.chez, id],
   foyer: [cles.chez, v => ({ j: nb(v.j, 1, 730), d: jour(v.d) })],
   maisons: [/^[\w-]{1,20}$/, v => ({ n: txt(v.n, 40), ...opt(v, 'l', l => ({ n: txt(l.n, 60), lat: nb(l.lat, -90, 90), lon: nb(l.lon, -180, 180), pays: ['FR', 'DE'].includes(l.pays) ? l.pays : non() })) })],
@@ -40,7 +41,7 @@ export function operation(op) {
   const [c, k, v] = op, [cle, f] = COL[c];
   if (typeof k !== 'string' || !cle.test(k) || INTERNE.test(k)) non();
   if (v === null) return [c, k, null];
-  if (['plan', 'pan', 'hist', 'recs', 'ings', 'mag', 'prix', 'foyer', 'choix', 'maisons', 'gens', 'situations', 'regime', 'avis'].includes(c) && (typeof v !== 'object' || Array.isArray(v))) non();
+  if (['plan', 'pan', 'hist', 'recs', 'ings', 'mag', 'prix', 'manque', 'foyer', 'choix', 'maisons', 'gens', 'situations', 'regime', 'avis'].includes(c) && (typeof v !== 'object' || Array.isArray(v))) non();
   if (c === 'ings' && Object.hasOwn(ING, k)) non();
   return [c, k, f(v)];
 }

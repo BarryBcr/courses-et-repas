@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as acces from './acces.js';
+import * as demandes from './demandes.js';
 import * as monde from './bibliotheque.js';
 import { interne, sql } from './base.js';
 import * as chatgpt from './chatgpt.js';
@@ -31,11 +32,15 @@ const GUICHET = {
   'GET /api/acces': () => ({ premier: acces.premier() }),
   'POST /api/connexion': async q => acces.connecter(await json(q, 2000), ip(q), String(q.headers['user-agent'])),
   'POST /api/invitation': async q => acces.lireInvitation((await json(q, 2000)).jeton, ip(q)),
+  'POST /api/demande': async q => demandes.demander(await json(q, 2000), ip(q)),
+  'POST /api/demande/suivre': async q => demandes.suivre(await json(q, 2000), ip(q), String(q.headers['user-agent'])),
   'POST /api/rejoindre': async q => acces.rejoindre(await json(q, 2000), ip(q), String(q.headers['user-agent'])),
 };
 /** Routes réservées à une session ouverte : (requête, adresse, session) → objet JSON. */
+/* Version du code servi. Une page ouverte avant une mise à jour compare la sienne et se recharge : un vieux catalogue avait rangé sept ingrédients inconnus sous « ail ». */
+const VERSION = readFileSync(join(RACINE, 'public/service-worker.js'), 'utf8').match(/courses-\d+/)[0];
 const API = {
-  'GET /api/etat': (q, u, s) => { etat.entretenir(); return { ...etat.depuis(+u.searchParams.get('depuis')), jour: etat.aujourdhui(), credits: prix.credits(), ia: { ...chatgpt.etat(), reste: ia.reste() }, moi: s.compte }; },
+  'GET /api/etat': (q, u, s) => { etat.entretenir(); return { ...etat.depuis(+u.searchParams.get('depuis')), jour: etat.aujourdhui(), version: VERSION, credits: prix.credits(), ia: { ...chatgpt.etat(), reste: ia.reste() }, moi: s.compte, demandes: demandes.enAttente() }; },
   'POST /api/etat': async q => { const b = await json(q, 2e6); acces.proteger(b.ops); etat.ecrire(b.ops); return etat.depuis(b.depuis); },
   'GET /api/lieux': async (q, u) => u.searchParams.has('lat') ? [await lieux.nommer(...position(u))] : lieux.chercher(u.searchParams.get('q')),
   'GET /api/magasins': (q, u) => lieux.magasins(...position(u)),
@@ -43,7 +48,7 @@ const API = {
   'POST /api/produits': async q => { const b = await json(q); return { ...await prix.produits({ magasin: String(b.magasin), ing: String(b.ing), large: !!b.large }), credits: prix.credits() }; },
   'GET /api/historique': (q, u) => prix.historique(u.searchParams.get('ing') || ''),
   'GET /api/code-barres': (q, u) => catalogues.codeBarres(u.searchParams.get('ean') || ''),
-  'GET /api/idees': (q, u) => catalogues.idees(u.searchParams.get('q')),
+  'GET /api/idees': (q, u) => monde.idees(u.searchParams.get('q')),
   'POST /api/idees/photo': async q => ({ img: await catalogues.photoIdee(String((await json(q)).photo)) }),
   'GET /api/monde': (q, u) => monde.chercher({ q: u.searchParams.get('q'), region: u.searchParams.get('region'), page: u.searchParams.get('page'), maison: u.searchParams.get('maison') }),
   'POST /api/monde': async q => monde.prendre((await json(q, 2000)).id),
@@ -62,6 +67,7 @@ const API = {
   'DELETE /api/notifications': (q, u, s) => { notifications.desabonner(s.id); return { ok: 1 }; },
   'POST /api/notifications/essai': (q, u, s) => notifications.diffuser(s.id),
   'GET /api/rappels': (q, u, s) => { etat.entretenir(); return notifications.texte(s.id); },
+  'POST /api/demandes': async q => demandes.trancher(await json(q, 2000)),
   'GET /api/comptes': (q, u, s) => acces.etatComptes(s),
   'POST /api/invitations': async q => acces.inviter(await json(q, 2000)),
   'POST /api/motdepasse': async (q, u, s) => acces.changerMdp(await json(q, 2000), s, ip(q)),
@@ -130,6 +136,6 @@ async function minute() {
     await prix.verifierSolde(); await chatgpt.entretenir(); monde.entretenir();
   } catch (e) { console.error(JSON.stringify({ evt: 'tache_echec', msg: String(e?.message).slice(0, 200) })); }
 }
-etat.mettreAJour(); minute(); setInterval(minute, 6e4).unref();
+etat.mettreAJour(); monde.reparer().catch(e => console.error(JSON.stringify({ evt: 'reparation_ko', err: e.message }))); minute(); setInterval(minute, 6e4).unref();
 serveur.listen(R.port, R.hote, () => console.log(JSON.stringify({ evt: 'demarre', version: JSON.parse(readFileSync(join(RACINE, 'package.json'), 'utf8')).version })));
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { serveur.close(() => process.exit(0)); serveur.closeAllConnections(); });

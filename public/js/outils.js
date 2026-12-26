@@ -35,7 +35,10 @@ export const cherche = (k, v) => `<div class="srch">${ic('magnifying-glass')}<in
 export const vide = (i, s) => `<div class="empty">${ic(i)}<p>${s}</p></div>`;
 export const bouton = (a, l, { i, v, alt, id } = {}) => `<button class="btn${alt ? ' alt' : ''}" data-a="${a}"${v !== undefined ? ` data-v="${esc(v)}"` : ''}${id ? ` id="${id}"` : ''}>${i ? ic(i) : ''}<span>${l}</span></button>`;
 export const champ = (l, id, v = '', x = '') => `<label class="fld">${l}<input id="${id}" value="${esc(v)}" ${x}></label>`, DEC = 'inputmode="decimal" autocomplete="off"';
-export const choix = (l, id, o, v) => `<label class="fld">${l}<select id="${id}">${o.map(([k, x]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`;
+/** Lien vers la page d'où vient la recette : on peut toujours comparer avec l'original. */
+export const origineRecette = r => r.url ? `. <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${t('original')} (${esc(new URL(r.url).hostname.replace(/^www\./, ''))})</a>` : '';
+/* Une valeur absente des choix s'affiche « ? », jamais comme le premier de la liste : le navigateur le ferait en silence. */
+export const choix = (l, id, o, v) => `<label class="fld">${l}<select id="${id}">${v !== undefined && v !== '' && !o.some(([k]) => String(k) === String(v)) ? '<option value="" selected>?</option>' : ''}${o.map(([k, x]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`;
 export const pas = (l, v, a) => `<div class="step">${l}<div><button data-a="${a}" data-v="-1" aria-label="${l} -1">${ic('minus')}</button><output>${v}</output><button data-a="${a}" data-v="1" aria-label="${l} +1">${ic('plus')}</button></div></div>`;
 export const ERRZ = '<p class="err" id="err" role="alert"></p>', mal = k => { $('err').textContent = T[k] ? t(k) : k; };
 /** Options d'ingrédients triées dans la langue. maison = seulement les produits de la maison, ou seulement la cuisine. */

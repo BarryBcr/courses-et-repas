@@ -4,6 +4,7 @@
  * Partent chez OpenAI : la demande, nos ingrédients, nos réserves, des titres de plats et la liste d'aliments à éviter. Jamais un prénom, une raison, un mot d'avis.
  * La réponse n'est jamais crue sur parole : ingrédients ramenés à notre catalogue, restrictions revérifiées ici, l'inconnu reste « à vérifier ».
  */
+import { plausible } from './mesures.js';
 import { randomUUID } from 'node:crypto';
 import { ING, ingredient } from '../partage/ingredients.js';
 import { recette, recettes } from '../partage/calcul.js';
@@ -74,7 +75,7 @@ export function lireReponse(E, s, { gens, jour, jours = [], maison }) {
   let j; try { j = JSON.parse(String(s).replace(/^[^{]*/, '').replace(/[^}]*$/, '')); } catch { throw new Erreur(502, 'ia_illisible'); }
   const permis = new Set(cuisine(E)), brutes = (Array.isArray(j.recettes) ? j.recettes : []).slice(0, 7).map(r => {
     const i = new Map, x = (Array.isArray(r.hors_catalogue) ? r.hors_catalogue : []).map(y => propre(y, 80)).filter(y => y && !/(^|\s|d[’'])eau( chaude| froide| tiède| bouillante)?$/i.test(y) /* celle du robinet */);
-    for (const y of Array.isArray(r.ingredients) ? r.ingredients : []) { const id = String(y?.id), n = +y?.quantite; if (id === 'eau') continue; /* eau de cuisson : celle du robinet, pas un pack à acheter */ if (permis.has(id) && n > 0 && n < 1e5) i.set(id, Math.round(((i.get(id) || 0) + n) * 100) / 100); else x.push(propre(`${n > 0 ? n : ''} ${permis.has(id) ? nom(ingredient(E, id)) : id}`, 80)); }
+    for (const y of Array.isArray(r.ingredients) ? r.ingredients : []) { const id = String(y?.id), n = +y?.quantite; if (id === 'eau') continue; /* eau de cuisson : celle du robinet, pas un pack à acheter */ if (permis.has(id) && plausible(id, ingredient(E, id), n, borne(r.personnes, 1, 20, Math.max(1, gens.length)))) i.set(id, Math.round(((i.get(id) || 0) + n) * 100) / 100); else x.push(propre(`${n > 0 ? n : ''} ${permis.has(id) ? nom(ingredient(E, id)) : id}`, 80)); }
     return { own: 1, n: propre(r.nom, 90), s: { matin: 'm', midi_ou_soir: 'ld' }[r.moment] || 'mld', t: borne(r.minutes, 1, 600, 30), p: borne(r.personnes, 1, 20, Math.max(1, gens.length)), i: [...i].slice(0, 40), x: x.filter(Boolean).slice(0, 40), h: (Array.isArray(r.etapes) ? r.etapes : []).map(e => propre(e, 600)).filter(Boolean).slice(0, 15).join('\n').slice(0, 5000), photo: propre(r.photo, 50) };
   }).map(r => r.n && r.i.length && r.h ? { ...r, v: table(E, gens, r, jour).v } : null), message = propre(j.message, 700);
   /* Un plat interdit à quelqu'un ne s'affiche pas quand il reste autre chose à proposer. */

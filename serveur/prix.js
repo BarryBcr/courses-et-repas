@@ -5,7 +5,7 @@
  */
 import { enseigne } from '../partage/enseignes.js';
 import { ecart } from '../partage/dates.js';
-import { ingredient } from '../partage/ingredients.js';
+import { ING, ingredient } from '../partage/ingredients.js';
 import { cache, interne, sql } from './base.js';
 import { aujourdhui, complet, ecrire } from './etat.js';
 import { Erreur, file, sortir } from './http.js';
@@ -88,7 +88,7 @@ function requete(g, pays, large) {
 /** Produits d'un magasin pour un article, gardés 30 jours. C'est le seul endroit qui paie une recherche. */
 async function lister(magasin, ing, { m, g, e, pays }, { large, auto, jours = FRAIS_AUTO }) {
   const cle = `${large ? 'rayon' : 'offres'}:${magasin}|${ing}`, vu = cache.lire(cle, jours); if (vu) return vu;
-  if (auto && cache.lire(`echec:${magasin}|${ing}`, 1)) return { choix: null, offres: [] };
+  if (auto && cache.lire(`echec:${magasin}|${ing}`, 1)) return { choix: null, offres: [], panne: 1 };
   let brut; try { brut = await appel(e, 'search', { query: requete(g, pays, large), ...await relier(magasin, m, e) }); } catch (x) { if (x.code === 'prix_indisponible') cache.ecrire(`echec:${magasin}|${ing}`, 1); throw x; }
   const d = { ...classer(brut, g, pays, large ? 40 : 12), j: aujourdhui() }; cache.ecrire(cle, d); return d;
 }
@@ -107,12 +107,13 @@ export async function chercher({ magasin, ing, offre, force, auto }) {
   if (offre) {
     const L = ['offres', 'rayon'].map(x => [x, cache.lire(`${x}:${cle}`, FRAIS_AUTO + 1)]), [ou, d] = L.find(([, d]) => d?.offres.some(o => o.id === offre)) || []; if (!d) throw new Erreur(404, 'inconnu');
     const o = d.offres.find(x => x.id === offre), prix = { p: o.p, k: o.k, d: d.j || jour, w: 'auto', n: o.n };
-    ecrire([['prix', cle, prix], ['choix', `${e}|${ing}`, { id: o.id, n: o.n, ...(ou === 'rayon' ? { l: 1 } : {}) }]]); return { prix, offres: [] };
+    ecrire([['prix', cle, prix], ['choix', `${e}|${ing}`, { id: o.id, n: o.n, ...(ou === 'rayon' ? { l: 1 } : {}) }], ['manque', cle, null]]); return { prix, offres: [] };
   }
   if (!force && connu && ecart(connu.d, jour) < (connu.w !== 'auto' ? FRAIS_MAIN : auto ? FRAIS_AUTO : FRAIS)) return { prix: connu, offres: [] };
   /* Un produit choisi dans tout le rayon ne ressort que d'une recherche large : on refait la même, pour ne pas changer de marque en silence. */
   const d = await lister(magasin, ing, c, { large: !!pref?.l, auto, jours: force ? 1 : auto ? FRAIS_AUTO : FRAIS }), o = d.offres.find(x => x.id === pref?.id) || d.choix;
-  if (!o) return { prix: null, offres: d.offres };
-  const prix = { p: o.p, k: o.k, d: d.j || jour, w: 'auto', n: o.n }; ecrire([['prix', cle, prix]]); return { prix, offres: d.offres };
+  /* Le magasin a répondu et n'a pas l'article : on le note, pour l'acheter ailleurs. Un article écrit à la main n'est absent que si rien ne ressort. */
+  if (!o) { const rien = ing in ING || !d.offres.length, su = E.manque[cle]; if (rien && !connu && !d.panne && su?.w !== 'main' && su?.d !== jour) ecrire([['manque', cle, { d: jour, w: 'auto' }]]); return { prix: null, offres: d.offres, absent: rien && !connu && !d.panne }; }
+  const prix = { p: o.p, k: o.k, d: d.j || jour, w: 'auto', n: o.n }; ecrire([['prix', cle, prix], ...(E.manque[cle] ? [['manque', cle, null]] : [])]); return { prix, offres: d.offres };
 }
 export const historique = ing => sql('SELECT magasin,prix,contenu,jour,origine,nom FROM releves WHERE ing=? ORDER BY jour DESC,id DESC LIMIT 400').all(String(ing).slice(0, 40));

@@ -7,20 +7,11 @@ import { masse, pieces } from './produits.js';
 import { agent } from './reglages.js';
 
 const un = file(1000), h = { headers: { 'user-agent': agent } };
-const MESURES = [[/\bkg\b|\dkg\b/, 1000], [/\b(g|gr|grams?)\b|\dg\b/, 1], [/\bml\b|\dml\b/, 1], [/\b(l|lit(er|re)s?)\b/, 1000], [/\b(tbsp|tablespoons?|tbs|tblsp)\b/, 15], [/\b(tsp|teaspoons?)\b/, 5], [/\bcups?\b/, 200], [/\b(oz|ounces?)\b/, 28], [/\b(lbs?|pounds?)\b/, 450], [/\b(cans?|tins?)\b/, 400]];
-
-/** « 1 1/2 cups » → grammes ou pièces, au mieux. L'utilisateur corrige avant d'enregistrer. */
-export function mesure(s, g) {
-  s = String(s).toLowerCase().replace('½', ' 1/2').replace('¼', ' 1/4').replace('¾', ' 3/4').trim();
-  const f = s.match(/^(?:(\d+)\s+)?(\d)\/(\d)/), n = f ? (+f[1] || 0) + f[2] / f[3] : parseFloat(s) || 1, m = MESURES.find(x => x[0].test(s));
-  if (g.u === 'p') return m && g.pp ? Math.max(1, Math.round(n * m[1] / g.pp)) : Math.round(n * 10) / 10;
-  return m ? Math.round(n * m[1]) : Math.round(n * (g.pp || 100));
-}
 
 const EN = Object.entries(ING).filter(([, g]) => g.rayon !== 'maison').map(([id, g]) => [id, g.n[1].toLowerCase()]);
 /* Premier motif trouvé, dans l'ordre. null = on ne traduit pas : l'ingrédient reste écrit en toutes lettres et la recette « à vérifier ».
  * Un nom composé qui cache un allergène (huile de sésame, farine d'amande) ne doit jamais devenir « huile » ou « farine ». */
-const ALIAS = [[/^(smooth |crunchy |natural )?peanut butter$/, 'arachide'], [/(almond|peanut|walnut|cashew|hazelnut|pistachio|sesame|mustard|oat|soya?|soy ?bean|vegan) ?(seed )?(oil|flour|milk|butter|cream)|vegetable mill?k/, 'compose'], [/tahini/, 'tahini'], [/kidney beans?/, 'haricotsrouges'], [/beef tomato/, 'tomate'], [/breadfruit|cordial|wine|egg ?rolls?|wrappers?|flax|garlic sauce|tomato sauce|malt vinegar|english mustard|vermicelli pasta|brine/, null], [/egg ?plants?/, 'aubergine'],
+const ALIAS = [[/(onion|garlic|celery) salt|wild garlic|dried (shrimp|prawn)/, null], [/^(smooth |crunchy |natural )?peanut butter$/, 'arachide'], [/(almond|peanut|walnut|cashew|hazelnut|pistachio|sesame|mustard|oat|soya?|soy ?bean|vegan) ?(seed )?(oil|flour|milk|butter|cream)|vegetable mill?k/, 'compose'], [/tahini/, 'tahini'], [/kidney beans?/, 'haricotsrouges'], [/beef tomato/, 'tomate'], [/breadfruit|cordial|wine|egg ?rolls?|wrappers?|flax|garlic sauce|tomato sauce|malt vinegar|english mustard|vermicelli pasta|brine/, null], [/egg ?plants?/, 'aubergine'],
   [/fish sauce/, 'nuocmam'], [/(oyster|hoisin|worcestershire|bbq|barbe[qc]ue|chilli|sweet|duck|curry|brown|teriyaki|chimichurri|black bean) sauce|ketchup|(?<!tomato )paste|pesto|seasoning|dressing|syrup|extract|liqueur|juice concentrate/, 'sauce'], [/(chicken|vegetable|beef|lamb|veal) (stock|broth)|stock cube|bouillon/, 'bouillon'], [/stock|broth|gravy|soup/, null],
   [/sausage|chorizo|salami|pudding|liver|kidney|heart|tongue|foot|feet|skin|dumpling|pastry|pasty|filo|phyllo|cake|biscuit|cracker|crumb|crisps|gnocchi/, null], [/vine leaves|grape leaves/, 'vigne'], [/bacon|lardon|pancetta/, 'lardons'], [/\bham\b|prosciutto|gammon/, null],
   [/sweet potato/, 'patatedouce'], [/potato (starch|flour)|cornstarch|corn ?flour|^starch$/, 'maizena'], [/chicken/, 'poulet'], [/(minced|ground) beef|beef mince/, 'boeuf'], [/beef|oxtail|brisket/, 'boeufmijote'], [/lamb|mutton/, 'agneau'], [/pork/, 'porc'], [/salmon/, 'saumon'], [/prawn|shrimp/, 'crevettes'], [/tuna/, 'thon'], [/white fish|\bcod\b|haddock|\bhake\b|tilapia|sea bass|fish fillet|pollock|monkfish/, 'poisson'],
@@ -35,22 +26,11 @@ export function ingredientAnglais(s) {
   s = s.toLowerCase().trim(); const a = ALIAS.find(x => x[0].test(s)), id = a ? a[1] : EN.find(([, n]) => s === n || n === `${s}s`)?.[0]; return Object.hasOwn(ING, id) ? id : null;
 }
 
-export async function idees(q) {
-  q = String(q || '').trim().slice(0, 50).toLowerCase(); if (q.length < 2) return [];
-  let L = cache.lire(`mdb:${q}`, 30);
-  if (!L) {
-    const r = await un(() => sortir(`https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(q)}`, h));
-    if (r.statut !== 200) throw new Erreur(502, 'source_injoignable');
-    L = (r.json().meals || []).slice(0, 12); cache.ecrire(`mdb:${q}`, L);
-  }
-  return L.map(m => {
-    const i = [], reste = [];
-    for (let k = 1; k <= 20; k++) {
-      const n = (m[`strIngredient${k}`] || '').trim(), v = (m[`strMeasure${k}`] || '').trim(); if (!n) continue;
-      const id = ingredientAnglais(n); if (id && !i.some(x => x[0] === id)) i.push([id, mesure(v, ING[id])]); else reste.push(`${v} ${n}`.trim());
-    }
-    return { id: String(m.idMeal), n: String(m.strMeal).slice(0, 90), s: m.strCategory === 'Breakfast' ? 'm' : 'ld', i, reste, h: String(m.strInstructions || '').trim().slice(0, 4500), photo: String(m.strMealThumb || '').match(/^https:\/\/www\.themealdb\.com\/images\/media\/meals\/([\w-]+\.jpg)$/)?.[1] || null };
-  });
+/** Recettes brutes de TheMealDB dont le nom contient `q`. Sert quand notre copie est vide ; la conversion est faite par bibliotheque.js, une seule fois pour toute l'app. */
+export async function chercherBrut(q) {
+  let L = cache.lire(`mdb:${q}`, 30); if (L) return L;
+  const r = await un(() => sortir(`https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(q)}`, h)); if (r.statut !== 200) throw new Erreur(502, 'source_injoignable');
+  L = (r.json().meals || []).slice(0, 12); cache.ecrire(`mdb:${q}`, L); return L;
 }
 export async function photoIdee(nom) {
   if (!/^[\w-]{1,80}\.jpg$/.test(nom)) throw new Erreur(400, 'format');

@@ -41,11 +41,13 @@ export function lire(x, g) {
 }
 
 const liste = d => d.products || d.results || [];
-/** Offres utilisables, la moins chère à la quantité d'abord. x = ne correspond pas sûrement à l'article. Sans motif de reconnaissance, tout est proposé et rien n'est choisi. */
+/** Offres utilisables, la moins chère à la quantité d'abord. x = ne correspond pas sûrement à l'article. Sans motif de reconnaissance (article écrit à la main), tous les mots du nom doivent y être. */
 export function classer(donnees, g, pays, max = 12) {
   const m = g[pays], par = (a, b) => a.p / a.k - b.p / b.k, bio = o => /\bbio\b/i.test(o.n);
   const vus = new Set, L = liste(donnees).map(x => lire(x, g)).filter(o => o && o.id && !vus.has(o.id) && vus.add(o.id));
-  const surs = L.filter(o => m && conforme(o.n, g, pays)).sort(par);
+  /* Article écrit à la main : tous les mots de son nom doivent être dans le libellé. */
+  const simple = x => x.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(), mots = m ? [] : simple([].concat(g.n)[0]).split(/[^a-zß]+/).filter(x => x.length > 2);
+  const surs = L.filter(o => m ? conforme(o.n, g, pays) : mots.length && mots.every(x => simple(o.n).includes(x))).sort(par);
   /* Une offre très loin du prix médian vient presque toujours d'un contenu mal lu : on ne la choisit pas seule. */
   const med = surs.length ? surs[surs.length >> 1].p / surs[surs.length >> 1].k : 0, credibles = surs.filter(o => o.p / o.k >= med * .25);
   /* À deux, un sac de 5 kg se perd : on préfère un format courant quand il existe. */

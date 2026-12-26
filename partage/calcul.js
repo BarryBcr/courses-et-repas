@@ -8,6 +8,8 @@
  *   adj/skip/cart/geler 'lundi|ing' (propres à une semaine)       prix 'magasin|ing' {p,k,d,w}
  * E est ici l'état d'UNE maison, rendu par chez() (maisons.js). Collections communes et clés complètes : MODELE.md.
  *   achat ing = magasin où on achète cet article (absent : le magasin principal)
+ *   manque 'magasin|ing' {d,w} = introuvable dans ce magasin (w auto = cherché sans résultat, main = dit par nous)
+ *   geler : 1 = à congeler en rentrant, 2 = pris maintenant même s'il est fragile
  *   foyer id {j,d}                 reg réglages (bud, conso)      choix 'enseigne|ing' {id,n}
  */
 import { ING, ingredient } from './ingredients.js';
@@ -15,7 +17,7 @@ import { RECETTES } from './recettes.js';
 import { ecart, jourSemaine, lundi, plus } from './dates.js';
 
 export const MOMENTS = ['m', 'l', 'd'];
-export const COLLECTIONS = ['plan', 'pan', 'hist', 'recs', 'ings', 'like', 'extra', 'mag', 'adj', 'skip', 'cart', 'geler', 'prix', 'foyer', 'reg', 'choix', 'maisons', 'gens', 'presence', 'situations', 'regime', 'avis', 'achat'];
+export const COLLECTIONS = ['plan', 'pan', 'hist', 'recs', 'ings', 'like', 'extra', 'mag', 'adj', 'skip', 'cart', 'geler', 'prix', 'foyer', 'reg', 'choix', 'maisons', 'gens', 'presence', 'situations', 'regime', 'avis', 'achat', 'manque'];
 export const etatVide = () => Object.fromEntries(COLLECTIONS.map(c => [c, {}]));
 export const recettes = E => [...Object.entries(E.recs).map(([id, r]) => ({ ...r, id, own: 1 })).reverse(), ...RECETTES];
 const FIXES = new Map(RECETTES.map(r => [r.id, r]));
@@ -29,6 +31,18 @@ export function echanger(E, a, b) {
 
 /** Courses le samedi qui précède la semaine (magasins fermés le dimanche en Allemagne), jamais dans le passé. */
 export const jourCourses = (sem, auj) => { const d = plus(sem, -2); return d > auj ? d : auj; };
+/**
+ * Séance de courses : les jours pour lesquels on achète. { cle, du, au, tout? }. `cle` (une date) range ce qui est propre à la séance : coches, paquets, articles retirés.
+ * Une semaine a pour clé son lundi ; « toutes les courses » a pour clé le dimanche d'avant, pour ne jamais mélanger ses coches avec celles d'une semaine.
+ */
+export const seanceSemaine = l => ({ cle: l, du: l, au: plus(l, 6) });
+export function seanceTout(E, auj) {
+  let au = auj; for (const k in E.plan) { const j = k.slice(0, 10); if (j > au && j <= plus(auj, 27) && recette(E, E.plan[k].r)) au = j; }
+  return { cle: plus(lundi(auj), -1), du: auj, au, tout: 1 };
+}
+const seance = s => typeof s === 'string' ? seanceSemaine(s) : s;
+/** Un article retiré d'une séance y revient quand on ajoute un repas de cette période. */
+export const concerne = (cle, jour) => { const n = ecart(cle, jour); return n >= 0 && n < (jourSemaine(cle) === 0 ? 34 : 7); };
 const propres = (col, sem) => Object.fromEntries(Object.entries(col).filter(([k]) => k.startsWith(sem + '|')).map(([k, v]) => [k.slice(11), v]));
 
 /** Prend n dans les lots, le plus court d'abord. Un lot acheté pour une semaine (de) n'est pas mangé avant ; un lot périmé jamais. */
@@ -45,22 +59,23 @@ function* besoins(E, jour) {
 /** Produits de la maison à racheter : la durée prévue se termine avant les courses suivantes. */
 export const foyerDu = (E, jour) => Object.entries(E.foyer).filter(([id, f]) => ingredient(E, id) && ecart(jour, plus(f.d, f.j)) <= 7).map(([id]) => id);
 
-/** Liste de la semaine : buy à acheter, use pris dans les réserves, tot besoin total, late trop fragile pour être acheté d'avance. */
-export function calculer(E, sem, auj) {
-  const lots = lotsDe(E), buy = {}, use = {}, tot = {}, late = {}, sd = jourCourses(sem, auj), geler = propres(E.geler, sem);
+/** Liste d'une séance (ou de la semaine dont on donne le lundi) : buy à acheter, use pris dans les réserves, tot besoin total, late trop fragile pour être acheté d'avance, fin dernier jour où chaque article sert. */
+export function calculer(E, laquelle, auj) {
+  const S = seance(laquelle), sem = S.cle, fin = {};
+  const lots = lotsDe(E), buy = {}, use = {}, tot = {}, late = {}, sd = S.tout ? auj : jourCourses(S.du, auj), geler = propres(E.geler, sem);
   const ajoute = (o, k, n) => { o[k] = (o[k] || 0) + n; };
-  for (let j = auj; j <= plus(sem, 6); j = plus(j, 1)) for (const [id, n] of besoins(E, j)) {
+  for (let j = auj; j <= S.au; j = plus(j, 1)) for (const [id, n] of besoins(E, j)) {
     const pris = prendre(lots, id, n, j), reste = n - pris;
-    if (j < sem) continue;
+    if (j < S.du) continue;
     ajoute(tot, id, n); if (pris) ajoute(use, id, pris);
-    if (reste <= .01) continue;
+    if (reste <= .01) continue; fin[id] = j;
     if (ingredient(E, id).garde < ecart(sd, j) && !geler[id]) { late[id] ??= { q: 0, d: j }; late[id].q += reste; } else ajoute(buy, id, reste);
   }
   for (const id in E.extra) if (ingredient(E, id)) ajoute(buy, id, E.extra[id]);
   for (const id of foyerDu(E, sd)) if (!buy[id]) buy[id] = 1;
   const skip = propres(E.skip, sem), retires = Object.keys(skip).filter(id => buy[id]);
   for (const id of retires) delete buy[id];
-  return { buy, use, tot, late, retires };
+  return { buy, use, tot, late, retires, fin };
 }
 
 export const prixDe = (E, mag, id) => E.prix[`${mag}|${id}`] || null;
@@ -84,36 +99,61 @@ export function totalReparti(E, principal, buy, sem) {
   const L = Object.entries(repartir(E, buy, principal)).map(([m, b]) => total(E, m, b, sem)); return { v: Math.round(L.reduce((a, x) => a + x.v, 0) * 100) / 100, m: L.reduce((a, x) => a + x.m, 0) };
 }
 
+/** Introuvable dans ce magasin : cherché sans résultat, ou dit par nous. Un prix trouvé depuis l'emporte. */
+export const absent = (E, mag, id) => !prixDe(E, mag, id) && Object.hasOwn(E.manque, `${mag}|${id}`);
+/** Prix de référence de chaque article : le médian des magasins comparés. */
+function references(E, mags, buy) { const ref = {}; for (const id in buy) { const P = mags.map(m => prixDe(E, m, id)).filter(Boolean).sort((a, b) => a.p / a.k - b.p / b.k); if (P.length) ref[id] = P[(P.length - 1) >> 1]; } return ref; }
+/** Coût d'une ligne si l'on fait ses courses dans `m`. ici = vrai prix de ce magasin ; ailleurs = l'article a son propre magasin, dont on connaît le prix ; estime = prix médian des autres ; inconnu = aucun prix nulle part. */
+function coutLigne(E, m, id, n, sem, ref) {
+  const la = prixDe(E, m, id) ? m : magasinDe(E, id, m), p = prixDe(E, la, id); if (p) return { c: p.p * paquets(E, la, id, n, sem).n, etat: la === m ? 'ici' : 'ailleurs' };
+  return ref[id] ? { c: ref[id].p * Math.max(1, Math.ceil(n / ref[id].k - .001) + (E.adj[`${sem}|${id}`] || 0)), etat: 'estime' } : { c: 0, etat: 'inconnu' };
+}
 /** Le même panier dans plusieurs magasins. Un prix manquant est estimé avec le prix médian des autres magasins comparés, et compté comme tel ;
- * un article sans prix nulle part est écarté partout : les totaux restent comparables. Rend [{ id, v, sur (part de v faite de vrais prix), connus, estimes, inconnus }]. */
+ * un article sans prix nulle part est écarté partout : les totaux restent comparables. Rend [{ id, v, sur (part de v faite de vrais prix), connus, estimes, inconnus, absents, ici (vrais prix de ce magasin-là) }]. */
 export function comparer(E, mags, buy, sem) {
-  const ref = {}; for (const id in buy) { const P = mags.map(m => prixDe(E, m, id)).filter(Boolean).sort((a, b) => a.p / a.k - b.p / b.k); if (P.length) ref[id] = P[(P.length - 1) >> 1]; }
+  const ref = references(E, mags, buy);
   return mags.map(m => {
-    const r = { id: m, v: 0, sur: 0, connus: 0, estimes: 0, inconnus: 0 };
-    for (const id in buy) {
-      const la = magasinDe(E, id, m), p = prixDe(E, la, id);
-      if (p) { const c = p.p * paquets(E, la, id, buy[id], sem).n; r.v += c; r.sur += c; r.connus++; } else if (ref[id]) { r.v += ref[id].p * Math.max(1, Math.ceil(buy[id] / ref[id].k - .001) + (E.adj[`${sem}|${id}`] || 0)); r.estimes++; } else r.inconnus++;
-    }
+    const r = { id: m, v: 0, sur: 0, connus: 0, estimes: 0, inconnus: 0, absents: 0, ici: 0 };
+    for (const id in buy) { const { c, etat } = coutLigne(E, m, id, buy[id], sem, ref); r.v += c; if (absent(E, m, id)) r.absents++; if (etat === 'inconnu') r.inconnus++; else if (etat === 'estime') r.estimes++; else { r.connus++; r.sur += c; if (etat === 'ici') r.ici++; } }
     r.v = Math.round(r.v * 100) / 100; return r;
   });
+}
+/** Article par article : ce que coûte le besoin dans chaque magasin. Le plus gros écart de prix d'abord. [{ id, prix: { magasin: { c, n paquets, k contenu, p } }, min, ecart }] */
+export function parArticle(E, mags, buy, sem) {
+  return Object.keys(buy).map(id => {
+    const prix = {}; for (const m of mags) { const p = prixDe(E, m, id); if (p) { const n = paquets(E, m, id, buy[id], sem).n; prix[m] = { c: Math.round(p.p * n * 100) / 100, n, k: p.k, p: p.p }; } }
+    const C = Object.values(prix).map(x => x.c); return { id, prix, min: C.length ? Math.min(...C) : null, ecart: C.length > 1 ? Math.round((Math.max(...C) - Math.min(...C)) * 100) / 100 : 0 };
+  }).sort((a, b) => b.ecart - a.ecart);
+}
+/** Deux magasins valent-ils mieux qu'un ? Rend { a, b, ids à prendre chez b, v total, gain face au meilleur magasin seul }, ou null. N'invente rien : seul un vrai prix chez b déplace un article. */
+export function partager(E, mags, buy, sem) {
+  const surs = comparer(E, mags, buy, sem).filter(fiable); if (!surs.length || mags.length < 2) return null;
+  const ref = references(E, mags, buy), seul = Math.min(...surs.map(x => x.v)); let mieux = null;
+  for (const { id: a } of surs) for (const b of mags) if (b !== a) {
+    let v = 0; const ids = []; for (const id in buy) { const x = coutLigne(E, a, id, buy[id], sem, ref), y = coutLigne(E, b, id, buy[id], sem, ref); if (y.etat === 'ici' && (y.c < x.c - .005 || absent(E, a, id))) { v += y.c; ids.push(id); } else v += x.c; }
+    v = Math.round(v * 100) / 100; if (ids.length && ids.length < Object.keys(buy).length && (!mieux || v < mieux.v)) mieux = { a, b, ids, v, gain: Math.round((seul - v) * 100) / 100 };
+  }
+  return mieux;
 }
 /** Un total ne se montre que si la moitié au moins de sa valeur vient de vrais prix de ce magasin, et si la moitié de la liste a un prix. Sinon c'est une devinette. */
 export const fiable = r => r.connus > 0 && r.sur >= r.v / 2 && r.connus + r.estimes >= r.inconnus;
 
 /** Fin des courses : les articles cochés entrent en réserve et la dépense rejoint le budget, une par magasin. `seul` = ne terminer que ce magasin. Rend des opérations [collection, clé, valeur|null]. */
-export function terminer(E, { sem, auj, mag, nomMag, seul, nouvelId }) {
-  const { buy } = calculer(E, sem, auj), ops = [], v = {};
+export function terminer(E, { sem: laquelle, auj, mag, nomMag, seul, paye = {}, nouvelId }) {
+  const S = seance(laquelle), sem = S.cle, { buy, fin } = calculer(E, S, auj), ops = [], v = {};
   for (const id of Object.keys(propres(E.cart, sem))) {
     const la = magasinDe(E, id, mag); if (seul && la !== seul) continue;
     ops.push(['cart', `${sem}|${id}`, null]);
     if (!buy[id]) continue;
-    const g = ingredient(E, id), n = paquets(E, la, id, buy[id], sem), p = prixDe(E, la, id), gel = !!(g.gel && E.geler[`${sem}|${id}`]);
+    const g = ingredient(E, id), n = paquets(E, la, id, buy[id], sem), p = prixDe(E, la, id), choix = E.geler[`${sem}|${id}`], gel = !!(g.gel && choix === 1), garde = plus(auj, gel ? g.gel : g.garde);
     v[la] = (v[la] || 0) + (p?.p || 0) * n.n;
     if (g.rayon === 'maison') { if (E.foyer[id]) ops.push(['foyer', id, { ...E.foyer[id], d: auj }]); }
-    else if (g.rayon !== 'other') ops.push(['pan', nouvelId(), { i: id, q: n.k * n.n, exp: plus(auj, gel ? g.gel : g.garde), ...(sem > auj ? { de: sem } : {}), ...(gel ? { gel: 1 } : {}) }]);
+    else if (g.rayon !== 'other') ops.push(['pan', nouvelId(), { i: id, q: n.k * n.n, exp: choix === 2 && fin[id] > garde ? fin[id] : garde, ...(S.du > auj ? { de: S.du } : {}), ...(gel ? { gel: 1 } : {}) }]);
     for (const c of ['adj', 'geler']) if (E[c][`${sem}|${id}`]) ops.push([c, `${sem}|${id}`, null]);
     if (E.extra[id]) ops.push(['extra', id, null]);
   }
+  /* Le montant vraiment payé l'emporte sur l'estimation. */
+  for (const m in v) if (paye[m] !== undefined) v[m] = paye[m];
   for (const [m, x] of Object.entries(v)) { const d = Math.round(x * 100) / 100; if (d > 0) ops.push(['hist', nouvelId(), { d: auj, v: d, s: E.mag[m]?.n || nomMag }]); }
   return ops;
 }
@@ -121,6 +161,13 @@ export function terminer(E, { sem, auj, mag, nomMag, seul, nouvelId }) {
 /** Congeler un lot : il se garde bien plus longtemps à partir d'aujourd'hui. Décongeler : à manger sous deux jours. */
 export const congeler = (E, lot, auj) => { const b = E.pan[lot], g = ingredient(E, b.i); return ['pan', lot, { ...b, gel: 1, exp: plus(auj, g.gel) }]; };
 export const decongeler = (E, lot, auj) => { const { gel, ...b } = E.pan[lot]; return ['pan', lot, { ...b, exp: plus(auj, 2) }]; };
+
+/** Besoin des repas prévus d'aujourd'hui à `au` pour un aliment, et ce que les réserves en couvrent. */
+export function prendreDans(E, i, auj, au) {
+  const lots = lotsDe(E); let besoin = 0, pris = 0;
+  for (let j = auj; j <= au; j = plus(j, 1)) for (const [id, n] of besoins(E, j)) if (id === i) { besoin += n; pris += prendre(lots, id, n, j); }
+  return { besoin, pris };
+}
 
 /** Les repas passés sont retirés des réserves, une seule fois : reg.conso retient le dernier jour traité. */
 export function consommerPasses(E, auj) {
@@ -157,7 +204,7 @@ export function rappels(E, auj) {
   const sortir = {}; for (const [id, n] of besoins(E, demain)) sortir[id] = (sortir[id] || 0) + n;
   const ids = Object.keys(sortir).filter(id => gel[id] && (frais[id] || 0) < sortir[id]);
   if (ids.length) out.push({ type: 'sortir', ids });
-  if (jourSemaine(auj) === 5) { const n = Object.keys(calculer(E, plus(lundi(auj), 7), auj).buy).length; if (n) out.push({ type: 'courses', n }); }
+  if (jourSemaine(auj) === 5) { const n = Object.keys(calculer(E, seanceTout(E, auj), auj).buy).length; if (n) out.push({ type: 'courses', n }); }
   const du = Object.keys(E.foyer).filter(id => ingredient(E, id) && plus(E.foyer[id].d, E.foyer[id].j) === plus(auj, 3));
   if (du.length) out.push({ type: 'foyer', ids: du });
   return out;

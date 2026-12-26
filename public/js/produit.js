@@ -3,7 +3,7 @@ import * as C from '/partage/calcul.js';
 import { A, jouer, redessiner } from './actions.js';
 import { calc } from './ecrans.js';
 import { D, S, saisir } from './fenetres.js';
-import { E, N, api, sem } from './noyau.js';
+import { E, N, api, auj, seance } from './noyau.js';
 import { $, ERRZ, DEC, G, bouton, champ, chips, choix, courant, erreur, esc, eur, fenetre, gn, ic, logo, miens, origine, pas, plat, prixAuto, q, t, titre, unite } from './outils.js';
 import { enseigne } from '/partage/enseignes.js';
 
@@ -24,12 +24,12 @@ export function listeProduits() {
 }
 D.article = garde => {
   const { id } = S, c = magasin(), n = calc().buy[id], g = G(id); if (!n) return $('dlg').close();
-  const p = c && C.prixDe(E(), c.id, id), k = C.paquets(E(), c?.id, id, n, sem()), gel = E().geler[`${sem()}|${id}`], auto = c && prixAuto(c);
-  fenetre(esc(gn(id)), `${c ? `<div class="next">${logo(c)}<span><b>${esc(p?.n || c.n)}</b><small>${p ? `${esc(c.n)}, ${origine(p)}` : t('fMan')}</small></span><b class="num">${p ? eur(p.p * k.n) : ''}</b></div>` : ''}<div class="line"><span>${t('need')}</span><b>${q(n, g.u)}</b></div>${pas(`${t('packs')}${g.rayon === 'maison' ? '' : ` (${q(k.k, g.u)})`}`, k.n, 'packs')}
+  const p = c && C.prixDe(E(), c.id, id), k = C.paquets(E(), c?.id, id, n, seance().cle), gel = E().geler[`${seance().cle}|${id}`] === 1, pasLa = c && C.absent(E(), c.id, id), auto = c && prixAuto(c);
+  fenetre(esc(gn(id)), `${c ? `<div class="next">${logo(c)}<span><b>${esc(p?.n || c.n)}</b><small>${p ? `${esc(c.n)}, ${origine(p)}` : pasLa ? `<span class="w">${t('notAt')} ${esc(c.n)}</span>` : t('fMan')}</small></span><b class="num">${p ? eur(p.p * k.n) : ''}</b></div>` : ''}<div class="line"><span>${t('need')}</span><b>${q(n, g.u)}</b></div>${pas(`${t('packs')}${g.rayon === 'maison' ? '' : ` (${q(k.k, g.u)})`}`, k.n, 'packs')}
     ${auto ? `<section>${titre(t('whichOne'))}${S.produits?.offres?.length > 8 ? `<div class="srch">${ic('magnifying-glass')}<input id="fmq" type="search" value="${esc(S.filtre || '')}" placeholder="${t('filterBrand')}" aria-label="${t('filterBrand')}" autocomplete="off" maxlength="40"></div>` : ''}<div id="prods">${listeProduits()}</div></section>` : ''}
     <section>${titre(t('byHand'))}${champ(t('brandName'), 'fnp', p && p.w !== 'auto' ? p.n || '' : '', 'maxlength="120" autocomplete="off"')}<div class="two">${champ(t('price'), 'fp', p ? p.p : '', DEC)}${champ(`${t('size')} (${unite(g.u)})`, 'fk', k.k, DEC)}</div>
     ${choix(t('whereBuy'), 'fmag', [['', `${t('mainStore')}${courant() ? ` (${courant().n})` : ''}`], ...miens().map(m => { const x = C.prixDe(E(), m.id, id); return [m.id, `${m.n}${x ? `, ${eur(x.p)}` : ''}`]; }), ['+', `+ ${t('otherStore')}`]], E().mag[E().achat[id]] ? E().achat[id] : '')}<div id="magneuf" hidden>${champ(t('storeName'), 'fmn', '', `maxlength="60" placeholder="${t('storeEx')}"`)}</div>${ERRZ}<div class="btns">${bouton('saveprice', t('save'))}</div></section>
-    <div class="btns">${g.gel ? bouton('gel', t(gel ? 'noFreeze' : 'toFreeze'), { i: 'snowflake', alt: 1 }) : ''}<div class="two">${g.rayon === 'maison' ? '' : bouton('gotit', t('gotIt'), { alt: 1 })}${bouton('skip', t('skip'), { alt: 1 })}</div><button class="link" data-a="hist" data-v="${id}">${t('history')}</button></div>`, garde);
+    <div class="btns">${g.gel ? bouton('gel', t(gel ? 'noFreeze' : 'toFreeze'), { i: 'snowflake', alt: 1 }) : ''}<div class="two">${g.rayon === 'maison' ? '' : bouton('gotit', t('gotIt'), { alt: 1 })}${bouton('skip', t('skip'), { alt: 1 })}</div>${c ? `<button class="link" data-a="${pasLa ? 'trouve' : 'introuvable'}">${t(pasLa ? 'foundAfterAll' : 'notHere')}</button>` : ''}<button class="link" data-a="hist" data-v="${id}">${t('history')}</button></div>`, garde);
 };
 /** Affiche la fiche tout de suite, puis les marques dès qu'elles arrivent. */
 async function ouvrirProduits(large) {
@@ -44,13 +44,16 @@ D.produits = ouvrirProduits;
 Object.assign(A, {
   item(v) { saisir({ id: v }); D.article(); ouvrirProduits(); },
   tri(v) { S.tri = v; $('prods').innerHTML = listeProduits(); },
+  /** Rupture ou article que ce magasin ne vend pas : on le note, et on choisit où le prendre. */
+  introuvable() { const k = `${magasin().id}|${S.id}`; jouer([['manque', k, { d: auj(), w: 'main' }], ['prix', k, null]], '', { ouvert: 1 }); D.manquants(); },
+  trouve() { jouer([['manque', `${magasin().id}|${S.id}`, null]], '', { ouvert: 1 }); D.article(1); },
   marques: () => ouvrirProduits(true),
   async offre(v) {
     const { id } = S, c = magasin(); try {
-      const r = await api('prix', { corps: { magasin: c.id, ing: id, offre: v } }); N.credits = r.credits; for (const X of [E(), N.base]) X.prix[`${c.id}|${id}`] = structuredClone(r.prix);
+      const r = await api('prix', { corps: { magasin: c.id, ing: id, offre: v } }); N.credits = r.credits; for (const X of [E(), N.base]) { X.prix[`${c.id}|${id}`] = structuredClone(r.prix); delete X.manque[`${c.id}|${id}`]; }
       const o = S.produits.offres.find(x => x.id === v); for (const X of [E(), N.base]) X.choix[`${enseigne(c).auto}|${id}`] = { id: v, n: o.n };
       /* Le nombre de paquets corrigé à la main valait pour l'ancien format. */
-      if (E().adj[`${sem()}|${id}`]) jouer([['adj', `${sem()}|${id}`, null]], '', { ouvert: 1 }); else redessiner(true); if (S.id === id && $('dlg').open) D.article(1);
+      if (E().adj[`${seance().cle}|${id}`]) jouer([['adj', `${seance().cle}|${id}`, null]], '', { ouvert: 1 }); else redessiner(true); if (S.id === id && $('dlg').open) D.article(1);
     } catch (e) { $('err').textContent = erreur(e); }
   },
 });
