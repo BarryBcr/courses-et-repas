@@ -1,0 +1,10 @@
+# Copier en « reglages ». CODE_HACHE : node creer-code.mjs
+ORIGINE=https://courses.example.org
+CODE_HACHE=
+# Facultatif : prix automatiques (reefapi.com, payant à l'usage) et plafond de crédits par mois
+CLE_REEFAPI=
+PLAFOND_CREDITS_MOIS=300
+# Facultatif : rappels du soir (paire de clés VAPID)
+VAPID_PUBLIQUE=
+VAPID_PRIVEE=
+HEURE_RAPPEL=18

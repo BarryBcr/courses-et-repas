@@ -1,0 +1,2 @@
+{ "name": "nos-courses", "version": "1.0.0", "private": true, "type": "module", "description": "Courses, repas, réserves et budget à deux. Aucune dépendance npm.",
+  "scripts": { "start": "node serveur/index.js", "test": "node --test tests/" }, "engines": { "node": ">=22.13" } }

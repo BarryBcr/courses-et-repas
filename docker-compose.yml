@@ -1,0 +1,15 @@
+# Écoute en local : place un serveur web avec HTTPS devant (nginx, Caddy). Le cookie de session exige HTTPS.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    container_name: nos-courses
+    env_file: reglages
+    environment: { HOTE: 0.0.0.0, DONNEES: /donnees, TZ: Europe/Paris }
+    ports: ["127.0.0.1:3120:3120"]
+    volumes: ["./donnees:/donnees"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 450m

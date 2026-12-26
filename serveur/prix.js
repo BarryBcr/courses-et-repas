@@ -1,0 +1,101 @@
+/**
+ * Prix automatiques par ReefAPI (payant à l'usage). Rien ne part sans une demande de l'utilisateur.
+ * Garde-fous : plafond mensuel de crédits réservé AVANT l'appel, 1 appel à la fois, prix récents non redemandés, arrêt si l'API refuse.
+ */
+import { enseigne } from '../partage/enseignes.js';
+import { ecart } from '../partage/dates.js';
+import { ingredient } from '../partage/ingredients.js';
+import { cache, interne, sql } from './base.js';
+import { aujourdhui, complet, ecrire } from './etat.js';
+import { Erreur, file, sortir } from './http.js';
+import { km, nommer } from './lieux.js';
+import { classer } from './produits.js';
+import { R, agent } from './reglages.js';
+
+const un = file(1000, 60), COUT_MAX = 3, FRAIS = 7, FRAIS_AUTO = 30, FRAIS_MAIN = 60, RESERVE = 30;
+const mois = () => aujourdhui().slice(0, 7);
+const depense = () => sql('SELECT n FROM credits WHERE mois=?').get(mois())?.n || 0;
+const compter = n => sql('INSERT INTO credits VALUES(?,?) ON CONFLICT(mois) DO UPDATE SET n=n+excluded.n').run(mois(), n);
+const BAS = 50, solde = () => JSON.parse(interne.lire('prix_solde') || 'null');
+/** Où en sont les crédits. `reste` = solde réel chez ReefAPI (les crédits n'y expirent pas), `plafond` = notre propre limite du mois.
+ * etat : ok, bas (moins de 50), plafond (notre limite atteinte), vide (à racheter), refus (clé ou accès refusé), panne (3 échecs de suite), coupe (pas de clé). */
+export function credits() {
+  const utilises = depense(), s = solde(), reste = s?.reste ?? null, plafond = R.plafondCredits, refus = String(interne.lire('prix_etat') || '').startsWith('refus');
+  const etat = !R.cleReef ? 'coupe' : reste !== null && reste < COUT_MAX ? 'vide' : refus ? 'refus' : utilises + COUT_MAX > plafond ? 'plafond' : +(interne.lire('prix_echecs') || 0) >= 3 ? 'panne' : Math.min(reste ?? Infinity, plafond - utilises) < BAS ? 'bas' : 'ok';
+  return { utilises, plafond, reste, quand: s?.quand ?? null, actif: !!R.cleReef, etat };
+}
+const noterSolde = reste => { if (Number.isFinite(reste)) interne.ecrire('prix_solde', JSON.stringify({ reste, quand: Date.now() })); };
+let dernierEssai = 0;
+/** Lit le solde chez ReefAPI : appel gratuit, prévu pour quelques lectures par heure. Toutes les 6 heures, ou toutes les heures si quelque chose ne va pas.
+ * C'est aussi ce qui lève un refus : une fois les crédits rachetés, les prix repartent sans intervention. */
+export async function verifierSolde() {
+  const delai = ['refus', 'vide'].includes(credits().etat) ? 36e5 : 6 * 36e5; if (!R.cleReef || Date.now() - Math.max(dernierEssai, solde()?.quand || 0) < delai) return; dernierEssai = Date.now();
+  const r = await sortir('https://api.reefapi.com/account/v1/credits', { headers: { 'x-api-key': R.cleReef, 'user-agent': agent } });
+  if ([401, 403].includes(r.statut)) return interne.ecrire('prix_etat', `refus ${r.statut}`); if (r.statut !== 200) return console.warn(JSON.stringify({ evt: 'solde_illisible', statut: r.statut }));
+  const j = r.json(), reste = +(j.remaining ?? j.data?.remaining); noterSolde(reste); if (reste >= COUT_MAX) { interne.ecrire('prix_etat', 'ok'); pauseJusqua = 0; }
+}
+let pauseJusqua = 0;
+
+async function appel(e, action, params) {
+  if (!R.cleReef) throw new Erreur(503, 'prix_coupes');
+  return un(async () => {
+    if (Date.now() < pauseJusqua) throw new Erreur(503, 'prix_pause');
+    if (depense() + COUT_MAX > R.plafondCredits) throw new Erreur(429, 'plafond_credits');
+    compter(COUT_MAX); let paye = COUT_MAX;
+    try {
+      const r = await sortir(`https://api.reefapi.com/${e}/v1/${action}`, { method: 'POST', headers: { 'x-api-key': R.cleReef, 'content-type': 'application/json', 'user-agent': agent }, body: JSON.stringify(params) }, { delai: 60e3 });
+      const reste = r.entetes.get('x-credits-remaining'); if (reste !== null) noterSolde(+reste); if (r.statut === 402) noterSolde(0);
+      if ([401, 402, 403, 429].includes(r.statut)) {
+        paye = 0; pauseJusqua = Date.now() + Math.min(36e5, Math.max(6e4, (+r.entetes.get('retry-after') || 600) * 1000));
+        /* 429 = trop vite, pas un refus : la pause suffit. */
+        if (r.statut !== 429) interne.ecrire('prix_etat', `refus ${r.statut}`); throw new Erreur(503, 'prix_pause');
+      }
+      const j = r.json(); paye = Number.isFinite(j.meta?.charged_credits) ? j.meta.charged_credits : j.ok ? COUT_MAX : 0;
+      if (!j.ok) { interne.ecrire('prix_echecs', +(interne.lire('prix_echecs') || 0) + 1); throw new Erreur(502, 'prix_indisponible'); }
+      interne.ecrire('prix_echecs', 0); interne.ecrire('prix_etat', 'ok'); return j.data;
+    } finally { compter(paye - COUT_MAX); }
+  });
+}
+
+/** Magasin de la carte → identifiant chez l'enseigne : le point de vente le plus proche, à moins de 6 km. Trouvé une fois, gardé un an. */
+async function relier(id, m, e) {
+  if (['monoprix', 'aldi-de'].includes(e)) return {};
+  const cle = `lien:${id}:${m.lat.toFixed(3)},${m.lon.toFixed(3)}`, vu = cache.lire(cle, 365); if (vu && !vu.absent) return vu; if (cache.lire(cle, 30)) throw new Erreur(404, 'magasin_non_relie');
+  const l = await nommer(m.lat, m.lon);
+  const proche = L => L.map(s => ({ s, d: km(m.lat, m.lon, +(s.latitude ?? s.lat), +(s.longitude ?? s.lon)) })).filter(x => Number.isFinite(x.d)).sort((a, b) => a.d - b.d)[0];
+  let r, lien;
+  if (e === 'rewe') { r = proche((await appel(e, 'markets', { zip_code: l.cp })).pickup || []); lien = r && { market_id: r.s.market_id }; }
+  else {
+    const params = e === 'intermarche' ? { city: l.n } : e === 'auchan' ? { latitude: m.lat, longitude: m.lon } : { postal_code: l.cp };
+    r = proche(((await appel(e, 'stores', params)).stores || []).filter(s => s.closed !== true && s.selectable !== false && s.type !== 'LOCKERS')); lien = r && { store_id: r.s.store_id };
+  }
+  /* L'absence se retient aussi : sans cela chaque article relancerait la même recherche payante. */
+  if (!r || r.d > 6) { cache.ecrire(cle, { absent: 1 }); throw new Erreur(404, 'magasin_non_relie'); }
+  cache.ecrire(cle, lien); return lien;
+}
+
+const PAYS = { rewe: 'DE', 'aldi-de': 'DE' };
+/** Cherche un prix. Sans `offre`, garde le produit déjà choisi par le couple, sinon le moins cher conforme. Avec `offre`, retient ce choix.
+ * `auto` = recherche lancée par l'app elle-même : prix gardés 30 jours, échecs non retentés avant un jour, et arrêt avant les derniers crédits du mois, laissés aux demandes à la main.
+ * Un prix saisi à la main ou lu sur un ticket n'est remplacé que sur demande précise, ou après 60 jours. */
+export async function chercher({ magasin, ing, offre, force, auto }) {
+  const E = complet(), m = Object.entries(E.mag).find(([k]) => k.slice(k.indexOf('~') + 1) === magasin)?.[1], g = ingredient(E, ing); if (!m || !g) throw new Erreur(404, 'inconnu');
+  const e = enseigne(m).auto; if (!e) throw new Erreur(400, 'magasin_manuel');
+  const pays = PAYS[e] || 'FR', cle = `${magasin}|${ing}`, connu = E.prix[cle], jour = aujourdhui();
+  if (!force && !offre && connu && ecart(connu.d, jour) < (connu.w !== 'auto' ? FRAIS_MAIN : auto ? FRAIS_AUTO : FRAIS)) return { prix: connu, offres: [] };
+  let d = cache.lire(`offres:${cle}`, force && !offre ? 1 : auto ? FRAIS_AUTO : FRAIS);
+  if (!d) {
+    if (auto && cache.lire(`echec:${cle}`, 1)) return { prix: null, offres: [] };
+    if (auto && Math.min(credits().reste ?? Infinity, R.plafondCredits - depense()) < RESERVE) throw new Erreur(429, 'reserve_prix');
+    const q = g[pays]?.q || (Array.isArray(g.n) ? g.n[pays === 'DE' ? 2 : 0] : g.n);
+    let brut; try { brut = await appel(e, 'search', { query: q, ...await relier(magasin, m, e) }); } catch (x) { if (x.code === 'prix_indisponible') cache.ecrire(`echec:${cle}`, 1); throw x; }
+    d = classer(brut, g, pays); cache.ecrire(`offres:${cle}`, d);
+  }
+  const pref = E.choix[`${e}|${ing}`], o = offre ? d.offres.find(x => x.id === offre) : d.offres.find(x => x.id === pref?.id) || d.choix;
+  if (offre && !o) throw new Erreur(404, 'inconnu');
+  if (!o) return { prix: null, offres: d.offres };
+  const prix = { p: o.p, k: o.k, d: jour, w: 'auto', n: o.n };
+  ecrire([['prix', cle, prix], ...(offre ? [['choix', `${e}|${ing}`, { id: o.id, n: o.n }]] : [])]);
+  return { prix, offres: d.offres };
+}
+export const historique = ing => sql('SELECT magasin,prix,contenu,jour,origine,nom FROM releves WHERE ing=? ORDER BY jour DESC,id DESC LIMIT 400').all(String(ing).slice(0, 40));

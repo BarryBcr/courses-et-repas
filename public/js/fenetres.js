@@ -1,0 +1,118 @@
+/** Les fenêtres du bas. Chacune lit l'état et garde sa saisie dans `S` (saisie en cours) ; les actions sont dans actions.js. */
+import * as C from '/partage/calcul.js';
+import { ecart, iso, lundi, plus } from '/partage/dates.js';
+import { RAYONS } from '/partage/ingredients.js';
+import { E, N, P, auj, sem } from './noyau.js';
+import { alertePrix, calc } from './ecrans.js';
+import { $, DEC, ERRZ, G, bouton, cap, champ, choix, courant, dt, esc, eur, fenetre, gn, ic, jm, logo, miens, nm, options, origine, pas, photo, plat, prixAuto, q, seg, t, toast, unite, vide } from './outils.js';
+import { FAMILLES } from '/partage/regimes.js';
+import { noteur, vus, REPOS } from '/partage/gouts.js';
+import { bilan, convives, etiquette } from './verdicts.js';
+import { AISLE } from './textes.js';
+
+export const S = {}; export const saisir = o => { for (const k in S) delete S[k]; return Object.assign(S, o); };
+const R = id => C.recette(N.E, id), section = (h, x) => `<section>${h ? `<h2>${h}</h2>` : ''}${x}</section>`;
+const moment = () => [['ld', t('mealLD')], ['m', t('m')], ['mld', t('anyMeal')]];
+
+/** Verdict de la recette, avec de quoi agir quand elle ne va pas à tout le monde. */
+const verdict = (r, j) => { const e = etiquette(r, j); return e && `<div class="bloc">${e}${bilan(r, j).v === 'ok' ? '' : `<button class="link" data-a="souci">${t('whatToDo')}</button>`}</div>`; };
+/** Choix du magasin d'un prix, avec la possibilité d'en écrire un qui n'est pas sur la carte. */
+const champMagasin = id => `${choix(t('store'), 'fmag', [...miens().map(m => [m.id, m.n]), ['+', `+ ${t('otherStore')}`]], id || '+')}<div id="magneuf"${id ? ' hidden' : ''}>${champ(t('storeName'), 'fmn', '', `maxlength="60" placeholder="${t('storeEx')}"`)}</div>`;
+/** Trois photos libres au choix, sans redessiner la fiche pendant qu'on y écrit. */
+export const blocPhotos = () => S.photos === 0 ? `<p class="hint" role="status">${t('findingPhotos')}…</p>` : S.photos?.length ? `<p class="hint">${t('pickPhoto')}</p><div class="trois">${S.photos.map((p, i) => `<button data-a="photo" data-v="${i}" aria-pressed="${S.img === p.img}" aria-label="${esc(p.cr)}"><img src="${esc(p.img)}" alt=""></button>`).join('')}</div>${S.cr ? `<p class="note">${esc(S.cr)}</p>` : ''}` : `${S.photos ? `<p class="hint">${t('noPhoto')}</p>` : ''}<div class="btns">${bouton('photos', t('freePhoto'), { i: 'image', alt: 1 })}</div>`;
+const credits = () => { const c = N.credits; if (!c) return `<p class="hint">${t('offline')}</p>`; if (!c.actif) return `<p class="hint">${t('crOff')}</p>`;
+  return `${alertePrix()}<div class="line"><span>${t('crLeft')}</span><b class="num">${c.reste ?? '?'}</b></div><div class="line"><span>${t('crMonth')}</span><b class="num">${c.utilises} / ${c.plafond}</b></div><p class="hint">${t('crNote')}${c.quand ? ` ${t('crSeen')} ${dt(iso(new Date(c.quand)), { day: 'numeric', month: 'long' })}.` : ''}</p>`; };
+const chatgpt = () => { const a = N.ia; if (!a?.branche) return `<p class="hint">${t(a?.etat === 'debranche' ? 'iaLost' : 'iaOff')}</p>`;
+  return `${a.etat === 'refus' ? `<p class="off alerte">${ic('warning-circle')}<span>${t('iaRefused')}</span></p>` : ''}<div class="line"><span>${t('iaOn')}</span><b>${esc(N.E.gens[a.compte]?.n || '?')}</b></div><div class="line"><span>${t('iaLeft')}</span><b class="num">${a.reste}</b></div>${USAGE()}${a.compte === N.moi ? `<div class="btns">${bouton('iadebrancher', t('iaCut'), { alt: 1 })}</div>` : ''}`; };
+export const USAGE = () => `<p class="hint"><a class="link" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">${t('iaUsage')}</a></p>`;
+export const D = {
+  recette(garde) {
+    const r = R(S.r), l = E().like[r.id] || 0;
+    fenetre(esc(nm(r.n)), `<div class="esp">${photo(r, 'haut')}</div><p class="hint">${r.t} ${t('min')}</p>${verdict(r, S.ctx?.slice(0, 10))}<div class="two"><button class="btn alt${l > 0 ? ' oui' : ''}" data-a="like" data-v="1" aria-pressed="${l > 0}">${ic('heart', l > 0)}${t('like')}</button><button class="btn alt${l < 0 ? ' oui' : ''}" data-a="like" data-v="-1" aria-pressed="${l < 0}">${t('dislike')}</button></div>
+    ${pas(t('servings'), S.p, 'serv')}${S.ctx ? `<p class="hint">${t(S.auto ? 'autoServ' : 'fixedServ')}${S.auto ? '' : ` <button class="link" data-a="autoserv">${t('backAuto')}</button>`}</p>` : ''}${section(t('ingr'), r.i.filter(x => G(x[0])).map(([id, n]) => `<div class="line"><span>${esc(gn(id))}</span><b class="num">${q(n * S.p / r.p, G(id).u)}</b></div>`).join(''))}${r.h && nm(r.h) ? section(t('method'), `<p class="txt">${esc(nm(r.h))}</p>`) : ''}${r.cr ? `<p class="note">${esc(r.cr)}</p>` : ''}
+    <div class="btns">${S.ctx ? `<div class="two">${bouton('pick', t('changeMeal'), { v: S.ctx, alt: 1 })}${bouton('unmeal', t('removeMeal'), { alt: 1 })}</div>` : bouton('planit', t('planIt'))}${S.ctx && S.ctx.slice(0, 10) <= auj() ? bouton('avis', t('giveOpinion'), { i: 'heart', v: S.ctx, alt: 1 }) : ''}${r.own ? `<div class="two">${bouton('editrec', t('edit'), { alt: 1 })}${bouton('delrec', t('del'), { alt: 1 })}</div>` : ''}</div>`, garde);
+  },
+  /** Plats possibles à ce repas : selon nos goûts et nos réserves, les récents à la fin, les plats qui ne vont pas à tous mis de côté. */
+  choisir(ctx, tout) {
+    const [jour, s] = ctx.split('|'), dispo = new Map(C.avecReserves(E(), auj()).map(x => [x.r.id, x])), v = vus(N.E, jour), g = noteur(N.E, convives(jour)), note = r => g(r) + (dispo.get(r.id)?.manque.length === 0 ? 1 : 0) - (v[r.id] < REPOS ? 5 : 0); saisir({ ctx });
+    const L = C.recettes(E()).filter(r => r.s.includes(s)).map(r => ({ r, n: note(r), ok: bilan(r, jour).v === 'ok' })).sort((a, b) => b.n - a.n), ecartes = L.filter(x => !x.ok);
+    const carte = ({ r }) => `<button class="pick" data-a="setmeal" data-v="${r.id}">${photo(r)}<span>${esc(nm(r.n))}<small>${dispo.get(r.id)?.manque.length === 0 ? `<span class="best">${t('allThere')}</span>` : `${r.t} ${t('min')}`}</small>${etiquette(r, jour)}</span>${E().like[r.id] > 0 ? ic('heart', 1) : ''}</button>`;
+    /* La recherche porte sur toutes les recettes, même prévues pour un autre moment ou mises de côté (l'étiquette le dit). */
+    S.liste = k => {
+      if (k) { const X = C.recettes(E()).filter(r => plat(nm(r.n)).includes(k) || r.i.some(x => plat(gn(x[0])).includes(k))); return X.length ? X.slice(0, 30).map(r => carte({ r })).join('') : vide('bowl-food', t('noRecipe')); }
+      return L.filter(x => x.ok).map(carte).join('') + (!ecartes.length ? '' : tout ? section(t('setAside'), ecartes.map(carte).join('')) : `<div class="btns">${bouton('picktout', `${t('setAside')} (${ecartes.length})`, { v: ctx, alt: 1 })}</div>`);
+    };
+    fenetre(`${t('choose')}, ${t(s).toLowerCase()}`, `<div class="srch">${ic('magnifying-glass')}<input id="fr1" type="search" placeholder="${t('searchPlan')}" aria-label="${t('searchPlan')}" autocomplete="off" maxlength="60"></div><div class="btns">${bouton('ia', t('newIdeas'), { i: 'sparkle', alt: 1 })}</div><div id="chx">${S.liste('')}</div>`, tout);
+  },
+  creneau() {
+    const L = []; for (let j = auj(); j <= plus(lundi(auj()), 13); j = plus(j, 1)) for (const s of C.MOMENTS) if (R(S.r).s.includes(s)) L.push([j, s]);
+    fenetre(t('planIt'), L.map(([j, s]) => { const o = R(E().plan[`${j}|${s}`]?.r); return `<button class="line" data-a="setslot" data-v="${j}|${s}"><span><b>${cap(dt(j, { weekday: 'long', day: 'numeric' }))}, ${t(s).toLowerCase()}</b>${o ? `<br><small>${esc(nm(o.n))}</small>` : ''}</span>${ic(o ? 'arrows-clockwise' : 'plus')}</button>`; }).join(''));
+  },
+  article(garde) {
+    const { id } = S, la = C.magasinDe(E(), id, courant()?.id), c = miens().find(m => m.id === la) || null, n = calc().buy[id], g = G(id); if (!n) return $('dlg').close();
+    const p = c && C.prixDe(E(), c.id, id), k = C.paquets(E(), c?.id, id, n, sem()), gel = E().geler[`${sem()}|${id}`];
+    fenetre(esc(gn(id)), `${c ? `<div class="next">${logo(c)}<span><b>${esc(c.n)}</b><small>${p ? esc(p.n || origine(p)) : t('fMan')}</small>${p?.n ? `<small>${origine(p)}</small>` : ''}</span><b class="num">${p ? eur(p.p * k.n) : ''}</b></div>` : ''}${choix(t('whereBuy'), 'fmag', [['', `${t('mainStore')}${courant() ? ` (${courant().n})` : ''}`], ...miens().map(m => { const x = C.prixDe(E(), m.id, id); return [m.id, `${m.n}${x ? `, ${eur(x.p)}` : ''}`]; }), ['+', `+ ${t('otherStore')}`]], E().mag[E().achat[id]] ? E().achat[id] : '')}<div id="magneuf" hidden>${champ(t('storeName'), 'fmn', '', `maxlength="60" placeholder="${t('storeEx')}"`)}</div><div class="line"><span>${t('need')}</span><b>${q(n, g.u)}</b></div>${pas(t('packs'), k.n, 'packs')}
+    ${c && prixAuto(c) && N.credits?.actif !== false ? `<div class="btns">${bouton('findprice', t('findPrice'), { i: 'magnifying-glass', alt: 1 })}</div>` : ''}${S.note ? `<p class="hint">${esc(S.note)}</p>` : ''}
+    ${S.offres?.length ? section(t('otherProducts'), S.offres.map(o => `<button class="line" data-a="offre" data-v="${esc(o.id)}"><span>${esc(o.n)}<br><small>${q(o.k, g.u)}</small></span><b class="num">${eur(o.p)}</b></button>`).join('')) : ''}
+    <div class="two">${champ(t('price'), 'fp', p ? p.p : '', DEC)}${champ(`${t('size')} (${unite(g.u)})`, 'fk', k.k, DEC)}</div>${ERRZ}<div class="btns">${bouton('saveprice', t('save'))}${g.gel ? bouton('gel', t(gel ? 'noFreeze' : 'toFreeze'), { i: 'snowflake', alt: 1 }) : ''}<div class="two">${g.rayon === 'maison' ? '' : bouton('gotit', t('gotIt'), { alt: 1 })}${bouton('skip', t('skip'), { alt: 1 })}</div><button class="link" data-a="hist" data-v="${id}">${t('history')}</button></div>`, garde);
+  },
+  budget() {
+    const L = Object.entries(E().hist).map(([id, h]) => ({ ...h, id })).sort((a, b) => a.d < b.d ? 1 : -1), M = lundi(auj()), W = [4, 3, 2, 1, 0].map(n => plus(M, -7 * n)).map(d => ({ d, v: L.filter(h => h.d >= d && h.d < plus(d, 7)).reduce((a, h) => a + h.v, 0) })), mx = Math.max(...W.map(w => w.v), 1);
+    fenetre(t('budget'), `${champ(t('monthBudget'), 'fb', E().reg.bud || '', DEC)}${ERRZ}${bouton('savebud', t('save'))}${L.length ? section(t('perWeek'), `<div class="bars">${W.map(w => `<span><b class="num">${eur(w.v, 1)}</b><u data-h="${Math.max(4, w.v / mx * 110)}"></u>${dt(w.d, { day: 'numeric', month: 'numeric' })}</span>`).join('')}</div>`) : ''}
+    ${Object.keys(N.E.maisons).length > 1 ? section(t('perHome'), Object.entries(N.E.maisons).map(([m, x]) => `<div class="line"><span>${esc(x.n)}</span><b class="num">${eur(L.filter(h => h.m === m && h.d.startsWith(auj().slice(0, 7))).reduce((a, h) => a + h.v, 0))}</b></div>`).join('')) : ''}
+    ${section(t('lastShops'), L.length ? L.slice(0, 12).map(h => `<button class="next" data-a="spend" data-v="${h.id}">${logo({ n: h.s })}<span><b>${esc(h.s || t('store'))}</b><small>${jm(h.d)}${Object.keys(N.E.maisons).length > 1 && N.E.maisons[h.m] ? `, ${esc(N.E.maisons[h.m].n)}` : ''}</small></span><b class="num">${eur(h.v)}</b></button>`).join('') : `<p class="hint">${t('noSpend')}</p>`)}<div class="btns"><div class="two">${bouton('spend', t('add'), { i: 'plus', v: '', alt: 1 })}${bouton('ticket', t('scanTicket'), { i: 'receipt', alt: 1 })}</div></div>`);
+  },
+  depense(id) { const h = E().hist[id]; saisir({ id }); fenetre(t('addSpend').replace(/^.*$/, x => h ? esc(h.s || t('spent')) : x), `${champ(t('amount'), 'fv', h ? h.v : '', DEC)}${champ(t('store'), 'fs', h ? h.s : courant()?.n || '', 'maxlength="60"')}${champ(t('date'), 'fd', h ? h.d : auj(), `type="date" max="${auj()}"`)}${ERRZ}<div class="btns">${bouton('savespend', t('save'))}${h ? bouton('delspend', t('del'), { alt: 1 }) : ''}</div>`); },
+  reserve(id) {
+    const p = E().pan[id], g = p && G(p.i); saisir({ id });
+    fenetre(p ? esc(gn(p.i)) : t('addStock'), `${p ? '' : choix(t('rIng'), 'fi', options(false))}${p && !p.gel && g.gel ? `<div class="btns">${bouton('congeler', t('freeze'), { i: 'snowflake', alt: 1 })}</div><p class="hint">${t('freezeTo')} ${jm(plus(auj(), g.gel))}.</p>` : ''}${p?.gel ? `<div class="btns">${bouton('decongeler', t('thaw'), { i: 'thermometer', alt: 1 })}</div><p class="hint">${t('thawNote')}</p>` : ''}
+    <div class="two">${champ(t('qLeft') + (g ? ` (${unite(g.u)})` : ''), 'fq', p ? Math.round(p.q * 10) / 10 : '', DEC)}${champ(t('dLeft'), 'fj', p ? Math.max(0, ecart(auj(), p.exp)) : G(options(false)[0][0]).garde, 'inputmode="numeric"')}</div>${p ? '' : `<label class="chk"><input type="checkbox" id="fg">${t('inFreezer')}</label>`}${ERRZ}<div class="btns">${bouton('savestock', t('save'))}${p ? bouton('gone', t('gone'), { alt: 1 }) : ''}</div>`);
+  },
+  foyer(id) {
+    const f = E().foyer[id], L = options(true).filter(([i]) => !E().foyer[i]); saisir({ id });
+    fenetre(f ? esc(gn(id)) : t('addHouse'), `${f ? '' : `${choix(t('addHouse'), 'fi', [...L, ['', t('newItem')]])}${champ(t('newItem'), 'fn', '', `maxlength="60" placeholder="${t('itemName')}"`)}`}<div class="two">${champ(t('lasts'), 'fj', f ? f.j : G(L[0]?.[0])?.garde || 45, 'inputmode="numeric"')}${champ(t('boughtOn'), 'fd', f ? f.d : auj(), `type="date" max="${auj()}"`)}</div>${ERRZ}
+    <div class="btns">${bouton('savehouse', t('save'))}${f ? `<div class="two">${bouton('houselist', t('onList'), { alt: 1 })}${bouton('housebought', t('boughtToday'), { alt: 1 })}</div>${bouton('delhouse', t('stopFollow'), { alt: 1 })}` : ''}</div>`);
+  },
+  /** Un article hors recette : à acheter plus tard, ou déjà acheté (il rejoint alors les réserves et le budget). */
+  ajouter() {
+    saisir({ nb: 1 });
+    fenetre(t('addItem'), `${choix(t('rIng'), 'fi', [['', t('newItem')], ...options()], '')}<div id="neuf">${champ(t('itemName'), 'fn', '', `maxlength="60" placeholder="${t('itemEx')}"`)}${choix(t('aisle'), 'gr', RAYONS.map(r => [r, nm(AISLE[r])]), 'drink')}</div>
+    <div class="two">${champ(t('packsNb'), 'fnb', '1', 'inputmode="numeric"')}${champ(t('priceEach'), 'fp', '', DEC)}</div>${champMagasin(courant()?.id)}${ERRZ}<div class="btns">${bouton('saveitem', t('toBuyLater'), { i: 'basket' })}${bouton('dejaachete', t('alreadyBought'), { i: 'check', alt: 1 })}${bouton('scan', t('scanCode'), { i: 'barcode', alt: 1 })}</div>`);
+  },
+  lieu(m) { saisir({ m }); fenetre(t('homeAddr'), `<div class="btns">${bouton('geo', t('geo'), { i: 'crosshair' })}</div><div class="srch esp">${ic('magnifying-glass')}<input id="fc" type="search" placeholder="${t('addr')}" aria-label="${t('addr')}" autocomplete="off" maxlength="100"></div>${ERRZ}<div id="towns"></div>`); },
+  lieux(L) { $('towns').innerHTML = L.length ? L.map((l, i) => `<button class="line" data-a="city" data-v="${i}"><span><b>${esc(l.n)}</b><br><small>${esc(l.detail)}</small></span>${ic('caret-right')}</button>`).join('') : vide('map-pin', t('noAddr')); },
+  magasin() { fenetre(t('addStore'), `${champ(t('storeName'), 'fs', '', `maxlength="60" placeholder="${t('storeEx')}"`)}${ERRZ}<div class="btns">${bouton('savestore', t('add'))}</div>`); },
+  nouvelle() {
+    const o = [...options(false), ['+', `+ ${t('newIng')}`]];
+    fenetre(S.id ? t('edit') : t('newRecipe'), `${S.img ? `<div class="esp"><img class="pic haut" src="${esc(S.img)}" alt=""></div>` : ''}<div id="phx">${blocPhotos()}</div><label class="fld">${t('rPhoto')}<input id="ff" type="file" accept="image/*"></label>${champ(t('rName'), 'fn', S.n, 'maxlength="90"')}<div class="two">${choix(t('rWhen'), 'fw', moment(), S.s)}${champ(t('rTime'), 'ft', S.t, 'inputmode="numeric"')}</div>${champ(t('servings'), 'fpp', S.p, 'inputmode="numeric"')}
+    ${S.rows.map((r, i) => `<div class="ligne">${choix(t('rIng'), `ri${i}`, o, r[0])}${champ(t('rQty'), `rq${i}`, r[1], DEC)}</div>`).join('')}<div class="btns">${bouton('morerow', t('rMore'), { i: 'plus', alt: 1 })}</div>${S.x?.length ? `<p class="hint">${t('notMatched')} : ${esc(S.x.join(', '))} <button class="link" data-a="oterreste">${t('allAdded')}</button></p>` : ''}<label class="fld">${t('method')}<textarea id="fh" rows="6" maxlength="5000">${esc(S.h)}</textarea></label>${ERRZ}${bouton('saverec', t('save'))}`, 1);
+  },
+  ingredient() { fenetre(t('newIng'), `${champ(t('itemName'), 'gn', '', 'maxlength="60"')}<div class="two">${choix(t('aisle'), 'gr', RAYONS.filter(r => r !== 'maison').map(r => [r, nm(AISLE[r])]), 'dry')}${choix(t('unit'), 'gu', [['g', 'g'], ['ml', 'ml'], ['p', t('piece')]], 'g')}</div>${champ(t('size'), 'gp', '500', DEC)}<div class="two">${champ(t('keeps'), 'gg', '30', 'inputmode="numeric"')}${champ(t('keepsFrozen'), 'gc', '0', 'inputmode="numeric"')}</div><h3>${t('contains')}</h3>${Object.entries(FAMILLES).map(([f, x]) => `<label class="chk"><input type="checkbox" class="fam" value="${f}">${nm(x.n)}</label>`).join('')}<label class="chk"><input type="checkbox" id="gal">${t('containsSure')}</label>${ERRZ}<div class="btns">${bouton('saveing', t('save'))}</div>`); },
+  idees(L) { fenetre(t('ideas'), `<p class="hint">${t('ideasNote')}</p><div class="srch esp">${ic('magnifying-glass')}<input id="fi2" type="search" value="${esc(S.q || '')}" aria-label="${t('ideas')}" autocomplete="off" maxlength="50"></div>${ERRZ}<div class="btns">${bouton('searchideas', t('find'))}</div>${L ? L.length ? L.map((r, i) => `<button class="pick" data-a="idea" data-v="${i}"><span class="pic nopic">${ic('bowl-food')}</span><span>${esc(r.n)}<small>${r.i.slice(0, 5).map(x => esc(gn(x[0]))).join(', ')}</small></span>${ic('plus')}</button>`).join('') : vide('bowl-food', t('noRecipe')) : ''}`); },
+  historique(id, L) {
+    const g = G(id), base = g.u === 'p' ? 1 : 1000, u = g.u === 'p' ? t('piece') : g.u === 'g' ? 'kg' : 'L', M = {}; for (const r of L) (M[r.magasin] ??= []).push({ ...r, v: r.prix / r.contenu * base });
+    fenetre(`${t('history')}, ${esc(gn(id)).toLowerCase()}`, Object.keys(M).length ? Object.entries(M).map(([m, X]) => `<section><div class="next">${logo(E().mag[m])}<span><b>${esc(E().mag[m]?.n || t('store'))}</b><small>${eur(X[0].v)} ${t('per')} ${u}</small></span>${courbe(X)}</div>${X.slice(0, 6).map(x => `<div class="line"><span>${jm(x.jour)}${x.nom ? `<br><small>${esc(x.nom)}</small>` : ''}</span><b class="num">${eur(x.prix)}</b></div>`).join('')}</section>`).join('') : vide('chart-line-up', t('noHist')));
+  },
+  reglages() {
+    const push = 'PushManager' in window && Notification?.permission !== undefined, ios = /iPad|iPhone|iPod/.test(navigator.userAgent), installee = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    fenetre(t('settings'), `${section(t('look'), seg('theme', [['sombre', t('dark')], ['clair', t('light')]], P.theme || 'sombre'))}${section(t('notifs'), `<p class="hint">${t('notifsNote')}</p>${push ? `<div class="btns">${S.abonne ? `<div class="two">${bouton('testnotif', t('testNotif'), { alt: 1 })}${bouton('notifoff', t('turnOff'), { alt: 1 })}</div>` : bouton('notifon', t('turnOn'), { i: 'bell' })}</div>` : ''}${ERRZ}`)}${installee ? '' : section(t('install'), `<p class="hint">${t(ios ? 'installIos' : 'installAnd')}</p>`)}
+    ${section(t('fAuto'), credits())}${section('ChatGPT', chatgpt())}<div class="btns">${bouton('monregime', t('whatIEat'), { i: 'carrot', alt: 1 })}${bouton('comptes', t('access'), { i: 'key', alt: 1 })}${bouton('logout', t('logout'), { alt: 1 })}</div><p class="note">${t('sources')}</p>`);
+  },
+  ticket() {
+    const o = [['', t('ignore')], ...options()];
+    fenetre(t('check'), `<div class="two">${champ(t('total'), 'fv', S.total ?? '', DEC)}${champ(t('date'), 'fd', S.jour || auj(), `type="date" max="${auj()}"`)}</div>${choix(t('store'), 'fs', [...miens().map(m => [m.id, m.n]), ['', S.magasin || t('other')]], S.mag)}${S.deja ? `<label class="chk"><input type="checkbox" id="fr" checked>${t('replaceSpend')} (${eur(S.deja.v)})</label>` : ''}<label class="chk"><input type="checkbox" id="fa"${S.deja ? '' : ' checked'}>${t('addToStock')}</label>
+    ${section(t('lines'), S.articles.map((a, i) => `<div class="tl"><span>${esc(a.n)}<b class="num">${eur(a.p)}</b></span><select id="ti${i}" aria-label="${esc(a.n)}">${o.map(([k, x]) => `<option value="${k}"${k === (a.i || '') ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`).join(''))}${ERRZ}<div class="btns">${bouton('saveticket', t('save'))}</div>`);
+  },
+  attente(k, note) { fenetre(t(k), `<div class="attente" role="status">${ic('receipt')}<p>${note ? t(note) : t('loading')}</p><span class="barre"></span></div>`); },
+  camera() { fenetre(t('scanCode'), `<div class="cam"><video id="cam" playsinline muted></video><span></span></div><p class="hint" id="camtxt">${t('aim')}</p>${champ(t('typeCode'), 'fe', '', 'inputmode="numeric" autocomplete="off" maxlength="14"')}${ERRZ}<div class="btns">${bouton('ean', t('find'))}</div>`); },
+  produit(p) {
+    const g = p.i && G(p.i); saisir({ p });
+    fenetre(esc(p.n), `<p class="hint">${esc([p.marque, p.quantite].filter(Boolean).join(', '))}</p>${choix(t('isWhat'), 'fi', [...options(), ['', t('newItem')]], p.i || '')}<div class="two">${champ(t('rQty'), 'fq', p.q || (g ? g.paquet : 1), DEC)}${champ(t('dLeft'), 'fj', g ? g.garde : 30, 'inputmode="numeric"')}</div><label class="chk"><input type="checkbox" id="fg">${t('inFreezer')}</label>${ERRZ}<div class="btns">${bouton('prodstock', t('toStock'))}${bouton('prodlist', t('onList'), { alt: 1 })}</div>`);
+  },
+};
+/** Petite courbe du prix au kilo, au litre ou à la pièce, du plus ancien au plus récent. */
+function courbe(X) {
+  const V = X.map(x => x.v).reverse(); if (V.length < 2) return '<span></span>'; const a = Math.min(...V), e = Math.max(...V) - a || 1;
+  return `<svg class="courbe" viewBox="0 0 90 36" aria-hidden="true"><polyline points="${V.map((v, i) => `${(i / (V.length - 1) * 82 + 4).toFixed(1)},${(31 - (v - a) / e * 26).toFixed(1)}`).join(' ')}"/></svg>`;
+}
+export { toast };

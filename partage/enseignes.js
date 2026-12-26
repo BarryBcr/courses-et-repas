@@ -1,0 +1,5 @@
+/** Enseignes reconnues : logo et, si elle est couverte, le service de prix automatique (ReefAPI). L'ordre compte. */
+const L = [[/leclerc/, 'leclerc', 'leclerc-drive', 'FR'], [/intermarch/, 'intermarche', 'intermarche', 'FR'], [/carrefour city/, 'carrefour-city', 'carrefour', 'FR'], [/carrefour express/, 'carrefour-express', 'carrefour', 'FR'], [/carrefour contact/, 'carrefour-contact', 'carrefour', 'FR'], [/carrefour/, 'carrefour', 'carrefour', 'FR'],
+  [/auchan/, 'auchan', 'auchan', 'FR'], [/monop/, 'monoprix', 'monoprix', 'FR'], [/\brewe\b/, 'rewe', 'rewe', 'DE'], [/aldi.*s[üu]d/, 'aldi-sud', 'aldi-de', 'DE'], [/\baldi\b/, 'aldi-nord'], [/\blidl\b/, 'lidl'], [/edeka/, 'edeka'], [/kaufland/, 'kaufland'], [/\bpenny\b/, 'penny'], [/\bnetto\b/, 'netto'],
+  [/super u\b|hyper u\b|u express|march[ée] u\b|u drive/, 'u'], [/biocoop/, 'biocoop'], [/grand frais/, 'grand-frais']];
+export function enseigne(m) { const s = `${m.n} ${m.m || ''}`.toLowerCase(), e = L.find(x => x[0].test(s)); return e ? { logo: e[1], auto: e[2] && (!m.pays || m.pays === e[3]) ? e[2] : null } : { logo: null, auto: null }; }

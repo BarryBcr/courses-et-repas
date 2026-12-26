@@ -1,0 +1,6 @@
+.copie-publique
+.DS_Store
+donnees/
+reglages
+*.bak
+__pycache__/
