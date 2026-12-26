@@ -9,6 +9,9 @@ import './foyers.js';
 import './journal.js';
 import './idees.js';
 import './comparaison.js';
+import { chercherAussi } from './suggestions.js';
+import './glisser.js';
+import { listeProduits } from './produit.js';
 import { N, P, api, auChangement, chezMoi, demarrer, maison } from './noyau.js';
 import { $, G, LANGS, esc, eur, ic, plat, poserTailles, t, erreur, mal } from './outils.js';
 
@@ -37,7 +40,8 @@ document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.targ
 let attente;
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { F.q = e.target.value; F.nb = 30; $('res').innerHTML = resultats(); }
-  if (e.target.id === 'fr1' && S.liste) $('chx').innerHTML = S.liste(plat(e.target.value));
+  if (e.target.id === 'fmq') { S.filtre = plat(e.target.value); $('prods').innerHTML = listeProduits(); }
+  if (e.target.id === 'fr1' && S.liste) { const k = plat(e.target.value); $('chx').innerHTML = S.liste(k); $('reco').hidden = !!k; chercherAussi(k, 'plusmonde'); }
   if (e.target.id === 'fc') { clearTimeout(attente); const q = e.target.value.trim(); if (q.length > 1) attente = setTimeout(async () => { try { const L = await api(`lieux?q=${encodeURIComponent(q)}`); if ($('fc')?.value.trim() === q) { S.L = L; mal(''); D.lieux(L); } } catch (x) { if ($('err')) mal(erreur(x)); } }, 600); }
 });
 document.addEventListener('change', e => {

@@ -17,8 +17,8 @@ export const COL = {
   plan: [cles.planning, v => ({ r: id(v.r), ...opt(v, 'p', x => nb(x, 1, 20)) })],
   pan: [cles.chez, v => ({ i: id(v.i), q: nb(v.q, 0, 1e6), exp: jour(v.exp), ...opt(v, 'de', jour), ...opt(v, 'gel', un) })],
   hist: [cles.id, v => ({ d: jour(v.d), v: nb(v.v, 0, 1e5), s: txt(v.s, 60, 1), ...opt(v, 'm', id) })],
-  recs: [cles.id, v => ({ n: txt(v.n, 90), s: ['m', 'ld', 'mld'].includes(v.s) ? v.s : non(), p: nb(v.p, 1, 20), t: nb(v.t, 1, 600), h: txt(v.h ?? '', 5000, 1),
-    i: Array.isArray(v.i) && v.i.length && v.i.length <= 40 ? v.i.map(x => [id(x[0]), nb(x[1], .01, 1e5)]) : non(), ...opt(v, 'img', x => /^\/(photos\/[a-f0-9]{32}|img\/[a-z]{1,20})\.jpg$/.test(x) ? x : non()), ...opt(v, 'x', L => liste(L, 40, y => txt(y, 80))), ...opt(v, 'sans', L => liste(L, 20, id)), ...opt(v, 'cr', x => txt(x, 200)) })],
+  recs: [cles.id, v => ({ n: txt(v.n, 90), s: ['', 'm', 'ld', 'mld'].includes(v.s) ? v.s : non(), p: nb(v.p, 1, 20), t: nb(v.t, 1, 600), h: txt(v.h ?? '', 5000, 1),
+    i: Array.isArray(v.i) && v.i.length && v.i.length <= 40 ? v.i.map(x => [id(x[0]), nb(x[1], .01, 1e5)]) : non(), ...opt(v, 'img', x => /^\/(photos\/[a-f0-9]{32}|img\/[a-z]{1,20})\.jpg$/.test(x) ? x : non()), ...opt(v, 'x', L => liste(L, 40, y => txt(y, 80))), ...opt(v, 'sans', L => liste(L, 20, id)), ...opt(v, 'cr', x => txt(x, 200)), ...opt(v, 'src', id), ...opt(v, 'pays', x => /^[A-Z]{2}$/.test(x) ? x : non()) })],
   ings: [cles.id, v => ({ n: txt(v.n, 60), rayon: RAYONS.includes(v.rayon) ? v.rayon : non(), u: ['g', 'ml', 'p'].includes(v.u) ? v.u : non(), paquet: nb(v.paquet, .01, 1e5), garde: nb(v.garde, 0, 3650), gel: nb(v.gel ?? 0, 0, 720), pp: 0, ...opt(v, 'al', L => liste(L, 20, f => FAMILLES[f] ? f : non())) })],
   like: [cles.id, v => nb(v, -1, 1)], extra: [cles.chez, v => nb(v, .01, 1e5)],
   mag: [cles.chez, v => ({ n: txt(v.n, 60), a: txt(v.a ?? '', 80, 1), lat: nb(v.lat, -90, 90), lon: nb(v.lon, -180, 180), pays: ['FR', 'DE'].includes(v.pays) ? v.pays : non(), ...opt(v, 'm', x => txt(x, 40, 1)), ...opt(v, 'own', un) })],
@@ -32,7 +32,7 @@ export const COL = {
   situations: [cles.id, v => ({ n: txt(v.n, 40), g: Object.fromEntries(liste(Object.entries(v.g || non()), 20, ([a, b]) => INTERNE.test(a) ? non() : [id(a), id(b)])) })],
   regime: [/^[\w-]{1,20}\|[\w-]{1,40}$/, v => ({ v: [0, 1, 2].includes(v.v) ? v.v : non(), ...opt(v, 'j', jour), ...opt(v, 'pour', L => liste(L, 120, id)), ...opt(v, 's', x => txt(x, 20)) })],
   avis: [/^[\w-]{1,20}\|20\d\d-\d\d-\d\d\|[mld]$/, v => ({ ...opt(v, 'r', id), n: txt(v.n, 90), v: [1, 2, 3, 4].includes(v.v) ? v.v : non(), ...opt(v, 'c', x => txt(x, 300)) })],
-  reg: [/^(bud)$/, v => nb(v, 1, 1e5)], choix: [/^[\w-]{1,20}\|[\w-]{1,40}$/, v => ({ id: txt(v.id, 60), n: txt(v.n, 120) })],
+  reg: [/^(bud)$/, v => nb(v, 1, 1e5)], choix: [/^[\w-]{1,20}\|[\w-]{1,40}$/, v => ({ id: txt(v.id, 60), n: txt(v.n, 120), ...opt(v, 'l', x => x ? 1 : non()) })],
 };
 /** Rend [collection, clé, valeur nettoyée ou null]. Les noms d'objet internes (__proto__…) ne passent pas. */
 export function operation(op) {

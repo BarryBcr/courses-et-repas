@@ -21,6 +21,12 @@ export const recettes = E => [...Object.entries(E.recs).map(([id, r]) => ({ ...r
 const FIXES = new Map(RECETTES.map(r => [r.id, r]));
 export const recette = (E, id) => FIXES.get(id) || (Object.hasOwn(E.recs, id) ? { ...E.recs[id], id, own: 1 } : null);
 
+/** Échange deux repas (ou déplace vers une case libre). Un nombre de convives fixé suit son plat ; sinon il se recalcule selon qui est là. */
+export function echanger(E, a, b) {
+  const net = e => e ? { r: e.r, ...(e.auto ? {} : { p: e.p }) } : null; if (a === b || !E.plan[a]) return [];
+  return [['plan', b, net(E.plan[a])], ['plan', a, net(E.plan[b])]];
+}
+
 /** Courses le samedi qui précède la semaine (magasins fermés le dimanche en Allemagne), jamais dans le passé. */
 export const jourCourses = (sem, auj) => { const d = plus(sem, -2); return d > auj ? d : auj; };
 const propres = (col, sem) => Object.fromEntries(Object.entries(col).filter(([k]) => k.startsWith(sem + '|')).map(([k, v]) => [k.slice(11), v]));

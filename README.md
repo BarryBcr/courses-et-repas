@@ -5,7 +5,8 @@ Repas, liste de courses, réserves et budget d'une maison, à plusieurs, en Fran
 - **Semaine** : repas planifiés selon les goûts, les réserves et ce que chacun évite.
 - **Liste** : quantités calculées pour les personnes présentes, répartie entre plusieurs magasins, comparaison des prix, budget du mois.
 - **Maisons** : chacun a son compte, dit où il est, invite des gens pour quelques jours.
-- **Recettes par ChatGPT** (facultatif) : avec l'abonnement ChatGPT de l'utilisateur, par *Sign in with ChatGPT*.
+- **Recettes du monde** : TheMealDB copié sur votre serveur, plus des plats irakiens, ouest-africains et français écrits ici ; conseils selon le reste de la semaine ; glisser un repas sur un autre les échange.
+- **Discuter avec ChatGPT** (facultatif) : une envie, un ajustement, ou toute la semaine. Avec l'abonnement ChatGPT de l'utilisateur, par *Sign in with ChatGPT*.
 
 Aucune dépendance npm : Node 22, SQLite intégré, JavaScript natif.
 
@@ -24,7 +25,9 @@ Mettre un serveur web avec HTTPS devant le port 3120. Le code sert à créer le 
 
 Sur l'ordinateur de la personne, avec un accès SSH au serveur : `SERVEUR=mon-serveur node deploiement/brancher-chatgpt.mjs <prénom>`. Les jetons restent sur le serveur, dans un fichier privé. Les prénoms et les commentaires ne sont pas envoyés à OpenAI ; les aliments à éviter le sont, sans dire pour qui.
 
-## Images
+## Recettes et images
+
+Au premier démarrage, le serveur copie les recettes de TheMealDB (clé de démonstration : usage personnel ; pour une app publiée, prendre une clé chez eux). Les photos cherchées viennent de Wikipédia, Wikimedia Commons et Openverse, auteur indiqué ; à défaut, une image créée par Pollinations.
 
 Les logos d'enseignes et les photos de plats ne sont pas fournis. Les ajouter dans `public/logos/<nom>.svg`, `public/img/<recette>.jpg` et `public/produits/<ingrédient>.jpg`.
 

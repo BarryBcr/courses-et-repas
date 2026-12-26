@@ -5,7 +5,7 @@ import { A, aller, jouer, redessiner } from './actions.js';
 import { nomDe, noms } from './ecrans.js';
 import { D, S, saisir } from './fenetres.js';
 import { N, P, auj, faireBrut, maison, nouvelId, vue } from './noyau.js';
-import { $, ERRZ, bouton, champ, chips, choix, esc, fenetre, fermer, ic, jm, mal, t } from './outils.js';
+import { $, ERRZ, bouton, champ, chips, choix, esc, fenetre, fermer, ic, jm, mal, t, dp } from './outils.js';
 
 const nomM = m => m ? esc(N.E.maisons[m]?.n || '?') : t('elsewhere'), maisons = () => Object.entries(N.E.maisons);
 /** « Paris jusqu'au 3 janvier, puis Berlin » : lieu d'aujourd'hui et prochain changement dans les huit semaines. */
@@ -27,7 +27,7 @@ Object.assign(D, {
   },
   maison(m) {
     const x = N.E.maisons[m]; saisir({ m });
-    fenetre(x ? esc(x.n) : t('newHome'), `${champ(t('homeName'), 'fn', x?.n || '', 'maxlength="40"')}${ERRZ}<div class="btns">${bouton('gardermaison', t('save'))}${x ? bouton('place', `${t('homeAddr')}${x.l ? ` : ${esc(x.l.n)}` : ''}`, { i: 'map-pin', v: m, alt: 1 }) : ''}</div>${x && maisons().length > 1 ? `<section><p class="hint">${t('delHomeNote')}</p><div class="btns">${bouton('supprimermaison', t('delHome'), { alt: 1 })}</div></section>` : ''}`);
+    fenetre(x ? esc(x.n) : t('newHome'), `${champ(t('homeName'), 'fn', x?.n || '', 'maxlength="40"')}${ERRZ}<div class="btns">${bouton('gardermaison', t('save'))}${x ? bouton('place', `${t('homeAddr')}${x.l ? `${dp()}${esc(x.l.n)}` : ''}`, { i: 'map-pin', v: m, alt: 1 }) : ''}</div>${x && maisons().length > 1 ? `<section><p class="hint">${t('delHomeNote')}</p><div class="btns">${bouton('supprimermaison', t('delHome'), { alt: 1 })}</div></section>` : ''}`);
   },
   sejour(garde) {
     const o = [['', t('noChange')], ...maisons().map(([m, x]) => [m, x.n]), ['-', t('elsewhere')]], sit = situations();

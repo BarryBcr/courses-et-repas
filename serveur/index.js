@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as acces from './acces.js';
+import * as monde from './bibliotheque.js';
 import { interne, sql } from './base.js';
 import * as chatgpt from './chatgpt.js';
 import * as catalogues from './catalogues.js';
@@ -39,14 +40,21 @@ const API = {
   'GET /api/lieux': async (q, u) => u.searchParams.has('lat') ? [await lieux.nommer(...position(u))] : lieux.chercher(u.searchParams.get('q')),
   'GET /api/magasins': (q, u) => lieux.magasins(...position(u)),
   'POST /api/prix': async q => { const b = await json(q); return { ...await prix.chercher({ magasin: String(b.magasin), ing: String(b.ing), offre: b.offre ? String(b.offre) : null, force: !!b.force, auto: !!b.auto }), credits: prix.credits() }; },
+  'POST /api/produits': async q => { const b = await json(q); return { ...await prix.produits({ magasin: String(b.magasin), ing: String(b.ing), large: !!b.large }), credits: prix.credits() }; },
   'GET /api/historique': (q, u) => prix.historique(u.searchParams.get('ing') || ''),
   'GET /api/code-barres': (q, u) => catalogues.codeBarres(u.searchParams.get('ean') || ''),
   'GET /api/idees': (q, u) => catalogues.idees(u.searchParams.get('q')),
   'POST /api/idees/photo': async q => ({ img: await catalogues.photoIdee(String((await json(q)).photo)) }),
-  'POST /api/ia': async (q, u, s) => ia.lancer(await json(q, 4000), s),
-  'GET /api/ia': (q, u, s) => ia.suivre(u.searchParams.get('id'), s),
+  'GET /api/monde': (q, u) => monde.chercher({ q: u.searchParams.get('q'), region: u.searchParams.get('region'), page: u.searchParams.get('page'), maison: u.searchParams.get('maison') }),
+  'POST /api/monde': async q => monde.prendre((await json(q, 2000)).id),
+  'POST /api/monde/traduire': async q => { const b = await json(q, 2000); return monde.traduire(b.id, String(b.langue)); },
+  'POST /api/recommander': async q => monde.proposer(await json(q, 6e4)),
+  'POST /api/ia': async (q, u, s) => ia.parler(await json(q, 6000), s),
+  'GET /api/ia': (q, u, s) => ia.suivre(s),
+  'POST /api/ia/neuf': (q, u, s) => ia.oublier(s),
   'DELETE /api/ia': (q, u, s) => { if (chatgpt.etat().compte !== s.compte) throw new Erreur(403, 'ia_pas_toi'); return chatgpt.debrancher(); },
   'GET /api/photos-libres': (q, u) => libres.chercher(u.searchParams.get('q')),
+  'POST /api/image': async q => libres.creer((await json(q, 2000)).q),
   'POST /api/photos': async q => ({ img: photos.garder(await corps(q, 2e6)) }),
   'POST /api/ticket': async q => lireTicket(await corps(q, 6e6)),
   'GET /api/notifications': () => ({ cle: R.vapidPublique }),
@@ -66,7 +74,7 @@ let battement = Date.now();
 function sante() {
   const f = statfsSync(R.donnees), libre = f.bavail * f.bsize / 1e9, base = sql('SELECT 1 n').get().n === 1, taches = Date.now() - battement < 10 * 6e4;
   const services = +(interne.lire('prix_echecs') || 0) < 5 && !String(interne.lire('prix_etat') || '').startsWith('refus') && interne.lire('rappels_etat') !== 'ko' && acces.calme() && lieux.magasinsEnMarche();
-  return { sante: base && taches && libre > 1, services, credits: ['ok', 'coupe'].includes(prix.credits().etat), chatgpt: chatgpt.enMarche() };
+  return { sante: base && taches && libre > 1, services, credits: ['ok', 'coupe'].includes(prix.credits().etat), chatgpt: chatgpt.enMarche(), recettes: monde.enMarche() };
 }
 /** Flux en direct : le téléphone apprend qu'il y a du nouveau, puis demande les changements. */
 function direct(req, res) {
@@ -91,13 +99,14 @@ async function repondre(req, res) {
   const lecture = req.method === 'GET' || req.method === 'HEAD';
   /* Seconde barrière contre les requêtes forgées par un autre site, en plus du cookie SameSite=Strict. */
   if (!lecture && req.headers.origin !== R.origine) throw new Erreur(403, 'origine');
-  const point = c.match(/^\/api\/sante(?:\/(services|credits|chatgpt))?$/); if (point) { const ok = sante()[point[1] || 'sante']; return rendre(res, ok ? 200 : 503, { ok }); }
+  const point = c.match(/^\/api\/sante(?:\/(services|credits|chatgpt|recettes))?$/); if (point) { const ok = sante()[point[1] || 'sante']; return rendre(res, ok ? 200 : 503, { ok }); }
   if (Object.hasOwn(GUICHET, `${req.method} ${c}`)) { const r = await GUICHET[`${req.method} ${c}`](req); return rendre(res, 200, typeof r === 'string' ? { ok: 1 } : r, typeof r === 'string' ? { 'set-cookie': r } : {}); }
-  if (c.startsWith('/api/') || c.startsWith('/photos/')) {
+  if (c.startsWith('/api/') || c.startsWith('/photos/') || c.startsWith('/monde/')) {
     const s = acces.session(req), route = `${req.method} ${c}`;
     if (route === 'POST /api/deconnexion') { acces.deconnecter(s, u.searchParams.get('tous') === '1'); return rendre(res, 200, { ok: 1 }, { 'set-cookie': acces.effacer }); }
     if (route === 'GET /api/direct') return direct(req, res);
     if (c.startsWith('/photos/') && lecture) return photos.servir(c.slice(8), res);
+    const plat = c.match(/^\/monde\/(\d{1,8})\.jpg$/); if (plat && lecture) return monde.photo(plat[1], res);
     if (!Object.hasOwn(API, route)) throw new Erreur(404, 'inconnu');
     return rendre(res, 200, await API[route](req, u, s));
   }
@@ -118,7 +127,7 @@ async function minute() {
     etat.entretenir(); await notifications.passage();
     if (new Date().getMinutes() === 7) { acces.purger(); etat.oublierPresences(); photos.nettoyer(); }
     battement = Date.now();
-    await prix.verifierSolde(); await chatgpt.entretenir();
+    await prix.verifierSolde(); await chatgpt.entretenir(); monde.entretenir();
   } catch (e) { console.error(JSON.stringify({ evt: 'tache_echec', msg: String(e?.message).slice(0, 200) })); }
 }
 etat.mettreAJour(); minute(); setInterval(minute, 6e4).unref();

@@ -13,11 +13,14 @@ let dessiner = () => {}; export const brancher = f => { dessiner = f; };
 const R = id => C.recette(N.E, id), cle = id => `${sem()}|${id}`;
 /** Applique, ferme, redessine ; avec un message, propose d'annuler. */
 export function jouer(ops, msg, { ouvert, brut } = {}) { const inv = (brut ? faireBrut : faire)(ops); if (!ouvert) fermer(); dessiner(true); if (msg) toast(msg, () => { faireBrut(inv); dessiner(true); }); }
+/** Pose plusieurs repas d'un coup et montre la semaine entière. */
+/** `ops` crée les recettes nouvelles : elles ne sont pas encore connues quand on prépare les repas. */
+export function ajouterSemaine(ops, L) { P.sub = 'week'; P.vue = 'tout'; F.q = ''; P.tab = 'week'; garderPref(); jouer([...ops, ...L.flatMap(([v, m]) => repas(v, m, ops.find(o => o[1] === m.r)?.[2] || R(m.r)))], t('filled')); }
 export const redessiner = garde => dessiner(garde);
 export const aller = tab => { fermer(); P.tab = tab; F.q = ''; garderPref(); dessiner(); if (tab === 'stores') chargerMagasins(); };
 export const proteger = f => async v => { try { await f(v); } catch (e) { const m = erreur(e); if ($('dlg').open && $('err')) mal(m); else toast(m); } };
 /** Un repas ajouté remet dans la liste ce qu'on en avait retiré. */
-function repas(v, m) { const s = v.split('|')[0], ops = [['plan', v, m]]; if (m) for (const [i] of R(m.r).i) for (const k in E().skip) if (k.endsWith(`|${i}`) && ecart(k.slice(0, 10), s) >= 0 && ecart(k.slice(0, 10), s) < 7) ops.push(['skip', k, null]); return ops; }
+export function repas(v, m, r = m && R(m.r)) { const s = v.split('|')[0], ops = [['plan', v, m]]; if (r) for (const [i] of r.i) for (const k in E().skip) if (k.endsWith(`|${i}`) && ecart(k.slice(0, 10), s) >= 0 && ecart(k.slice(0, 10), s) < 7) ops.push(['skip', k, null]); return ops; }
 
 export async function chargerMagasins() {
   if (!lieu()) return; const k = cleLieu(); F.erreur = ''; if (F.autour && F.pour === k) return; F.autour = null; F.pour = k;
@@ -36,16 +39,11 @@ export async function chercherPrix(L, auto, mag) {
  * le serveur garde les réponses 30 jours, donc rouvrir la liste ne coûte rien. coupes = magasins sans prix en ligne, ou « * » : tout arrêté. */
 const demandes = new Set, coupes = new Set; let minuteriePrix;
 export function programmerPrix() {
-  clearTimeout(minuteriePrix); if (F.prix || coupes.has('*') || !N.enLigne || !N.credits?.actif || ['plafond', 'vide', 'refus', 'panne'].includes(N.credits.etat)) return;
+  clearTimeout(minuteriePrix); if (F.prix || coupes.has('*') || !N.enLigne || !N.credits?.actif || ['vide', 'refus', 'panne'].includes(N.credits.etat)) return;
   minuteriePrix = setTimeout(() => {
     if (F.prix || document.hidden || !N.connecte) return; const mag = i => C.magasinDe(E(), i, courant()?.id), L = sansPrix(Object.keys(calc().buy)).filter(i => !coupes.has(mag(i)) && !demandes.has(`${mag(i)}|${i}`));
     if (!L.length) return; for (const i of L) demandes.add(`${mag(i)}|${i}`); chercherPrix(L, true);
   }, 4000);
-}
-async function unPrix(offre) {
-  const { id } = S, c = { id: C.magasinDe(E(), id, courant()?.id) }; mal(''); $('err').textContent = `${t('getting')}…`;
-  const r = await api('prix', { corps: { magasin: c.id, ing: id, offre, force: !offre } }); N.credits = r.credits; if (r.prix) { E().prix[`${c.id}|${id}`] = r.prix; N.base.prix[`${c.id}|${id}`] = structuredClone(r.prix); }
-  if (S.id !== id || !$('dlg').open) return dessiner(true); S.offres = offre ? null : r.offres; S.note = r.prix ? '' : t('noMatch'); D.article(); dessiner(true);
 }
 /** Crée un article libre (rayon Autres) ou de la maison, et rend son identifiant avec l'opération à envoyer. */
 const libre = (n, rayon = 'other', garde = 30) => { const id = `x${nouvelId()}`; return [id, ['ings', id, { n: n.slice(0, 60), rayon, u: 'p', paquet: 1, garde, gel: 0 }]]; };
@@ -72,6 +70,7 @@ const lireNotifs = async () => { const r = await navigator.serviceWorker?.getReg
 
 export const A = {
   close: fermer, undo: annuler, tostores: () => aller('stores'), tolist: () => aller('list'), tab: aller,
+  vuesem(v) { P.vue = v; garderPref(); dessiner(true); }, voirjour(v) { vue.jour = v; P.vue = 'jour'; garderPref(); dessiner(true); },
   goweek() { P.sub = 'week'; vue.w = 0; vue.jour = null; aller('week'); }, cook() { P.sub = 'recipes'; F.rec = 'stock'; aller('week'); }, tostock() { P.stk = 'kitchen'; aller('stock'); }, tohouse() { P.stk = 'house'; aller('stock'); },
   theme(v) { P.theme = v; garderPref(); window.poserTheme(v === 'clair'); D.reglages(); }, lang(v) { P.lang = v; garderPref(); dessiner(true); }, sub(v) { P.sub = v; F.q = ''; garderPref(); dessiner(); }, stk(v) { P.stk = v; garderPref(); dessiner(); }, w(v) { vue.w = +v; vue.jour = null; dessiner(true); }, day(v) { vue.jour = v; dessiner(true); }, flt(v) { F.rec = v; dessiner(true); }, sf(v) { F.mag = v; F.nb = 30; dessiner(true); }, plusmag() { F.nb += 40; dessiner(true); }, reessayer: () => { F.erreur = ''; dessiner(true); chargerMagasins(); },
   /* repas et recettes */
@@ -79,7 +78,7 @@ export const A = {
   like(v) { const o = E().like[S.r] || 0; jouer([['like', S.r, o === +v ? null : +v]], '', { ouvert: 1 }); D.recette(1); },
   autoserv() { jouer([['plan', S.ctx, { r: S.r }]], '', { ouvert: 1 }); S.p = E().plan[S.ctx].p; S.auto = 1; D.recette(1); },
   serv(v) { S.auto = 0; S.fixe = 1; S.p = Math.min(12, Math.max(1, S.p + +v)); if (S.ctx) jouer([['plan', S.ctx, { r: S.r, p: S.p }]], '', { ouvert: 1 }); D.recette(1); },
-  pick: v => D.choisir(v), picktout: v => D.choisir(v, 1), setmeal(v) { jouer(repas(S.ctx, { r: v }), t('planned1')); }, unmeal() { jouer([['plan', S.ctx, null]], t('removeMeal')); }, planit: () => D.creneau(), setslot(v) { jouer(repas(v, { r: S.r, ...(S.fixe ? { p: S.p } : {}) }), t('planned1')); },
+  pick: v => D.choisir(v), picktout: v => D.choisir(v, 1), unmeal() { jouer([['plan', S.ctx, null]], t('removeMeal')); }, planit: () => D.creneau(), setslot(v) { jouer(repas(v, { r: S.r, ...(S.fixe ? { p: S.p } : {}) }), t('planned1')); },
   /** Complète la semaine : jamais un plat interdit ou à vérifier pour un convive ; proche de nos goûts, et le moins de répétitions possible. */
   fill() {
     const essai = { ...N.E, plan: { ...N.E.plan } }, ops = [], dispo = new Map(C.avecReserves(E(), auj()).map(x => [x.r.id, x.part])); let vides = 0;
@@ -98,14 +97,14 @@ export const A = {
   ideas() { saisir({ q: '' }); D.idees(); }, searchideas: proteger(async () => { S.q = $('fi2').value; $('err').textContent = `${t('loading')}…`; S.L = await api(`idees?q=${encodeURIComponent(S.q)}`); D.idees(S.L); }),
   idea: proteger(async v => { const r = S.L[v]; $('err').textContent = `${t('loading')}…`; const img = r.photo ? (await api('idees/photo', { corps: { photo: r.photo } }).catch(() => ({}))).img : null; saisir({ n: r.n, s: r.s, t: 30, p: 4, h: r.h, img, x: r.reste, rows: r.i.length ? r.i : [['oignon', '']] }); D.nouvelle(); }),
   /* liste */
-  store(v) { P.mag[maison()] = v; garderPref(); dessiner(true); }, tick(v) { F.vient = v; faire([['cart', cle(v), E().cart[cle(v)] ? null : 1]]); dessiner(true); }, item(v) { saisir({ id: v }); D.article(); },
+  store(v) { P.mag[maison()] = v; garderPref(); dessiner(true); }, tick(v) { F.vient = v; faire([['cart', cle(v), E().cart[cle(v)] ? null : 1]]); dessiner(true); },
   packs(v) { const n = C.paquets(E(), C.magasinDe(E(), S.id, courant()?.id), S.id, calc().buy[S.id], sem()).n; if (n + +v < 1) return; jouer([['adj', cle(S.id), (E().adj[cle(S.id)] || 0) + +v || null]], '', { ouvert: 1 }); D.article(1); },
   /** Enregistre le prix dans le magasin de l'article ; un magasin écrit à la main est créé et l'article y est rattaché, même sans prix. */
   saveprice() {
     const ops = [], neuf = $('fmag').value === '+', m = neuf ? lireMagasin(ops) : C.magasinDe(E(), S.id, courant()?.id); if (!m) return mal('needStore');
     const p = nombre('fp'), k = nombre('fk'), vide = !$('fp').value.trim(); if (!(neuf && vide) && !(p > 0 && p < 1e4 && k > 0 && k < 1e5)) return mal('bad');
-    jouer([...ops, ...(neuf ? [['achat', S.id, m]] : []), ...(vide ? [] : [['prix', `${m}|${S.id}`, { p, k, d: auj(), w: 'main' }]])], t('saved'));
-  }, findprice: proteger(() => unPrix()), offre: proteger(v => unPrix(v)),
+    jouer([...ops, ...(neuf ? [['achat', S.id, m]] : []), ...(vide ? [] : [['prix', `${m}|${S.id}`, { p, k, d: auj(), w: 'main', ...($('fnp')?.value.trim() ? { n: $('fnp').value.trim() } : {}) }]])], t('saved'));
+  }, 
   getprices() { chercherPrix(aChercher(Object.keys(calc().buy))); }, stopprix() { if (F.prix) F.prix.stop = 1; },
   gel() { const k = cle(S.id); jouer([['geler', k, E().geler[k] ? null : 1]], ''); }, freezebuy(v) { jouer([['geler', cle(v), 1]], t('toFreeze')); },
   /** Déjà à la maison : quitte la liste et le prix prévu, et entre dans les réserves. Un produit de la maison est noté racheté aujourd'hui. */
@@ -119,7 +118,7 @@ export const A = {
   skip() { jouer([['skip', cle(S.id), 1], ['extra', S.id, null], ['cart', cle(S.id), null]], t('removed')); }, unskip(v) { jouer([['skip', cle(v), null]]); },
   additem: () => D.ajouter(), saveitem: () => article(false), dejaachete: () => article(true),
   done() { const c = courant(); jouer(C.terminer(E(), { sem: sem(), auj: auj(), mag: c?.id, nomMag: c?.n || '', seul: filtre(), nouvelId }), t('moved')); }, chez(v) { F.chez = v; dessiner(true); },
-  acheterA(m) { jouer([['achat', S.id, m || null]], '', { ouvert: 1 }); S.offres = null; S.note = ''; D.article(1); },
+  acheterA(m) { jouer([['achat', S.id, m || null]], '', { ouvert: 1 }); D.produits(); },
   hist: proteger(async v => D.historique(v, await api(`historique?ing=${encodeURIComponent(v)}`))),
   /* budget */
   budget: () => D.budget(), savebud() { const b = nombre('fb'); if (!(b >= 1 && b < 1e5)) return mal('bad'); jouer([['reg', 'bud', b]], t('saved')); }, spend: v => D.depense(v), delspend() { jouer([['hist', S.id, null]], t('del')); },

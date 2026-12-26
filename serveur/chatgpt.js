@@ -80,8 +80,8 @@ async function modele(tok) {
   const m = r.json().models?.find(x => x.visibility === 'list')?.slug; if (!m) throw new Erreur(503, 'ia_indisponible'); cache.ecrire('ia:modele', m); return m;
 }
 const codeDe = r => { try { const e = r.json().error; return e?.code || ''; } catch { return ''; } };
-async function envoyer(tok, { consigne, demande, schema }) {
-  const corps = { model: await modele(tok), store: false, stream: true, instructions: consigne, input: [{ role: 'user', content: demande }], ...(schema ? { text: { format: { type: 'json_schema', name: 'reponse', strict: true, schema } } } : {}) };
+async function envoyer(tok, { consigne, demande, messages, schema }) {
+  const corps = { model: await modele(tok), store: false, stream: true, instructions: consigne, input: messages || [{ role: 'user', content: demande }], ...(schema ? { text: { format: { type: 'json_schema', name: 'reponse', strict: true, schema } } } : {}) };
   const r = await sortir(`${API}/responses`, { method: 'POST', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json', 'user-agent': agent }, body: JSON.stringify(corps) }, { delai: 180e3 });
   if (r.statut !== 200) { const code = codeDe(r); console.warn(JSON.stringify({ evt: 'chatgpt_refus', statut: r.statut, code: String(code).slice(0, 80), demande: r.entetes.get('x-request-id') })); throw erreurDe(r.statut, code); }
   return lireFlux(r.octets.toString('utf8'));

@@ -6,7 +6,7 @@ import { FAMILLES, interdits, signature, statut } from '/partage/regimes.js';
 import { A, jouer, proteger } from './actions.js';
 import { D, S, saisir } from './fenetres.js';
 import { N, auj, faireBrut, nouvelId } from './noyau.js';
-import { $, ERRZ, G, bouton, champ, choix, cherche, esc, fenetre, gn, jm, mal, nm, options, seg, t, toast } from './outils.js';
+import { $, ERRZ, G, bouton, champ, choix, cherche, esc, fenetre, gn, jm, mal, nm, options, seg, t, toast, bas } from './outils.js';
 import { bilan, causes, convives, nomAliment } from './verdicts.js';
 
 const cle = k => `${S.pers}|${k}`, R = id => C.recette(N.E, id), aliments = () => Object.keys({ ...ING, ...N.E.ings }).filter(i => G(i).rayon !== 'maison');
@@ -48,7 +48,7 @@ Object.assign(A, {
   echanger: proteger(() => {
     const r = R(S.r), E = Object.fromEntries(r.i.map(([i]) => [i, $(`sw_${i}`)?.value]).filter(x => x[1])); if (!Object.keys(E).length) return mal('swapNone');
     const i = r.i.map(([k, n]) => E[k] === '-' ? null : [E[k] || k, n]).filter(Boolean), id = `r${nouvelId()}`, ote = Object.keys(E); if (!i.length) return mal('rBad');
-    const note = ote.map(k => E[k] === '-' ? `${t('without')} ${gn(k).toLowerCase()}.` : `${gn(k)} → ${gn(E[k]).toLowerCase()}.`).join(' '), img = r.img || (r.own ? null : `/img/${r.id}.jpg`);
+    const note = ote.map(k => E[k] === '-' ? `${t('without')} ${bas(gn(k))}.` : `${gn(k)} → ${bas(gn(E[k]))}.`).join(' '), img = r.img || (r.own ? null : `/img/${r.id}.jpg`);
     jouer([['recs', id, { n: `${nm(r.n)} (${t('ourWay')})`.slice(0, 90), s: r.s, p: r.p, t: r.t, h: `${note}\n${nm(r.h || '')}`.slice(0, 5000), i, sans: [...(r.sans || []), ...ote].slice(0, 20), ...(r.x ? { x: r.x } : {}), ...(r.cr ? { cr: r.cr } : {}), ...(img ? { img } : {}) }], ...(S.ctx ? [['plan', `${S.mais}~${S.ctx}`, { ...N.E.plan[`${S.mais}~${S.ctx}`], r: id }]] : [])], t('swapped'), { brut: 1 });
   }),
 });

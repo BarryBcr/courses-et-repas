@@ -12,7 +12,7 @@ localStorage.removeItem('courses-etat'); /* format d'avant les maisons */
 const CLE = 'courses-etat-2', PREF = 'courses-pref', lire = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const garde = lire(CLE), complet = e => ({ ...etatVide(), ...e });
 export const N = { E: complet(garde?.E), base: complet(garde?.base), rev: garde?.rev || 0, enLigne: true, connecte: !!garde, credits: null, ia: null, moi: garde?.moi || null };
-export const P = { lang: ({ de: 'de', en: 'en' })[navigator.language?.slice(0, 2)] || 'fr', tab: 'home', sub: 'week', stk: 'kitchen', mag: {}, ...lire(PREF) };
+export const P = { lang: ({ de: 'de', en: 'en' })[navigator.language?.slice(0, 2)] || 'fr', tab: 'home', sub: 'week', vue: 'jour', stk: 'kitchen', mag: {}, ...lire(PREF) };
 export const garderPref = () => { try { localStorage.setItem(PREF, JSON.stringify(P)); } catch { /* mémoire pleine : la préférence vaut pour cette visite */ } };
 const garder = () => { try { localStorage.setItem(CLE, JSON.stringify({ E: N.E, base: N.base, rev: N.rev, moi: N.moi })); } catch { /* idem */ } };
 export const auj = () => iso(new Date());

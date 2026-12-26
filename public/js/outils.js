@@ -16,6 +16,8 @@ export const G = id => ingredient(N.E, id), gn = id => G(id) ? nm(G(id).n) : '?'
 export const eur = (n, rond) => new Intl.NumberFormat(LOC[P.lang], { style: 'currency', currency: 'EUR', maximumFractionDigits: rond ? 0 : 2, minimumFractionDigits: rond ? 0 : 2 }).format(n);
 export const num = n => new Intl.NumberFormat(LOC[P.lang], { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n);
 export const dt = (s, o) => new Intl.DateTimeFormat(LOC[P.lang], o).format(versDate(s)), cap = s => s[0].toUpperCase() + s.slice(1);
+/** Deux-points : précédé d'une espace en français seulement. Nom d'aliment au milieu d'une phrase : l'allemand garde sa majuscule. */
+export const dp = () => P.lang === 'fr' ? '\u00a0: ' : ': ', bas = s => P.lang === 'de' ? s : s.toLowerCase();
 export const jm = s => dt(s, { day: 'numeric', month: 'long' });
 export const unite = u => u === 'p' ? t('piece') : u;
 export const q = (n, u) => u === 'p' ? `${num(Math.ceil(n * 10 - .001) / 10)} ${t('piece')}${n > 1 && P.lang !== 'de' ? 's' : ''}` : n >= 1000 ? `${new Intl.NumberFormat(LOC[P.lang], { maximumFractionDigits: 2 }).format(n / 1000)} ${u === 'g' ? 'kg' : 'L'}` : `${num(Math.ceil(n - .001))} ${u}`;

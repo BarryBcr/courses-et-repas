@@ -3,6 +3,7 @@
 @font-face{font-family:PhosphorPlein;src:url(polices/phosphor-fill.woff2) format('woff2');font-display:block}
 .ph,.ph-fill{font-family:Phosphor;font-style:normal;font-weight:400;speak:never;-webkit-font-smoothing:antialiased}.ph-fill{font-family:PhosphorPlein}
 .ph.ph-arrows-clockwise::before{content:'\e094'}.ph-fill.ph-arrows-clockwise::before{content:'\e094'}
+.ph.ph-arrows-left-right::before{content:'\e0a0'}.ph-fill.ph-arrows-left-right::before{content:'\e0a0'}
 .ph.ph-article::before{content:'\e0a8'}.ph-fill.ph-article::before{content:'\e0a8'}
 .ph.ph-barcode::before{content:'\e0b8'}.ph-fill.ph-barcode::before{content:'\e0b8'}
 .ph.ph-basket::before{content:'\e964'}.ph-fill.ph-basket::before{content:'\e964'}
@@ -10,6 +11,7 @@
 .ph.ph-bowl-food::before{content:'\eaa4'}.ph-fill.ph-bowl-food::before{content:'\eaa4'}
 .ph.ph-bread::before{content:'\e81c'}.ph-fill.ph-bread::before{content:'\e81c'}
 .ph.ph-calendar-blank::before{content:'\e10a'}.ph-fill.ph-calendar-blank::before{content:'\e10a'}
+.ph.ph-calendar-check::before{content:'\e712'}.ph-fill.ph-calendar-check::before{content:'\e712'}
 .ph.ph-caret-down::before{content:'\e136'}.ph-fill.ph-caret-down::before{content:'\e136'}
 .ph.ph-caret-right::before{content:'\e13a'}.ph-fill.ph-caret-right::before{content:'\e13a'}
 .ph.ph-carrot::before{content:'\ed38'}.ph-fill.ph-carrot::before{content:'\ed38'}
@@ -29,6 +31,7 @@
 .ph.ph-fish::before{content:'\e728'}.ph-fill.ph-fish::before{content:'\e728'}
 .ph.ph-fork-knife::before{content:'\e262'}.ph-fill.ph-fork-knife::before{content:'\e262'}
 .ph.ph-gear::before{content:'\e270'}.ph-fill.ph-gear::before{content:'\e270'}
+.ph.ph-globe-hemisphere-west::before{content:'\e28c'}.ph-fill.ph-globe-hemisphere-west::before{content:'\e28c'}
 .ph.ph-grains::before{content:'\ec68'}.ph-fill.ph-grains::before{content:'\ec68'}
 .ph.ph-heart::before{content:'\e2a8'}.ph-fill.ph-heart::before{content:'\e2a8'}
 .ph.ph-house::before{content:'\e2c2'}.ph-fill.ph-house::before{content:'\e2c2'}
@@ -42,8 +45,10 @@
 .ph.ph-map-pin::before{content:'\e316'}.ph-fill.ph-map-pin::before{content:'\e316'}
 .ph.ph-minus::before{content:'\e32a'}.ph-fill.ph-minus::before{content:'\e32a'}
 .ph.ph-minus-circle::before{content:'\e32c'}.ph-fill.ph-minus-circle::before{content:'\e32c'}
+.ph.ph-mouse::before{content:'\e33a'}.ph-fill.ph-mouse::before{content:'\e33a'}
 .ph.ph-notebook::before{content:'\e34e'}.ph-fill.ph-notebook::before{content:'\e34e'}
 .ph.ph-package::before{content:'\e390'}.ph-fill.ph-package::before{content:'\e390'}
+.ph.ph-paper-plane-right::before{content:'\e396'}.ph-fill.ph-paper-plane-right::before{content:'\e396'}
 .ph.ph-password::before{content:'\e752'}.ph-fill.ph-password::before{content:'\e752'}
 .ph.ph-pencil-simple::before{content:'\e3b4'}.ph-fill.ph-pencil-simple::before{content:'\e3b4'}
 .ph.ph-person::before{content:'\e3a8'}.ph-fill.ph-person::before{content:'\e3a8'}
@@ -65,6 +70,8 @@
 .ph.ph-thumbs-down::before{content:'\e48c'}.ph-fill.ph-thumbs-down::before{content:'\e48c'}
 .ph.ph-thumbs-up::before{content:'\e48e'}.ph-fill.ph-thumbs-up::before{content:'\e48e'}
 .ph.ph-ticket::before{content:'\e490'}.ph-fill.ph-ticket::before{content:'\e490'}
+.ph.ph-translate::before{content:'\e4a2'}.ph-fill.ph-translate::before{content:'\e4a2'}
+.ph.ph-unite::before{content:'\e87e'}.ph-fill.ph-unite::before{content:'\e87e'}
 .ph.ph-user-plus::before{content:'\e4d0'}.ph-fill.ph-user-plus::before{content:'\e4d0'}
 .ph.ph-users::before{content:'\e4d6'}.ph-fill.ph-users::before{content:'\e4d6'}
 .ph.ph-warning-circle::before{content:'\e4e2'}.ph-fill.ph-warning-circle::before{content:'\e4e2'}
