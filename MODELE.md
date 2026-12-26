@@ -27,4 +27,4 @@
 - `recs.o` : mesure d'origine de chaque ingrédient, `recs.url` : page de la recette d'origine.
 - **Séance de courses** `{cle, du, au, tout?}` : une semaine, ou « Tout » (tous les jours planifiés). La clé de « Tout » est le dimanche d'avant, pour ne jamais mélanger ses coches avec celles d'une semaine.
 - Côté téléphone seulement (`public/js/moment.js`) : `P.courses` = courses en cours, `P.rangees` = dernières courses finies, pour que le ticket corrige leur dépense au lieu d'en créer une deuxième.
-- Les demandes d'accès (`serveur/demandes.js`) vivent en mémoire : un redémarrage les efface, la personne redemande.
+- Les demandes d'accès (`serveur/demandes.js`) ont leur propre table SQLite `demandes`, gardée 24 h, hors de l'état partagé : elles survivent à un redémarrage, et le mot de passe n'y est que haché.
